@@ -836,10 +836,11 @@ function applyMode() {
     whisperSelect.disabled = !state.groqKey;
     whisperSelect.title = state.groqKey ? '' : 'Add a Groq key to use Whisper';
     whisperSelect.classList.toggle('opacity-50', !state.groqKey);
-    $('mode-hint').textContent = state.mode !== 'prepared' ? '' : state.groqKey
+    $('mode-hint').textContent = state.mode !== 'prepared'
+        ? 'Live (the old method): streams the audio to the Gemini Live API as it plays, a few seconds behind. Uses your own key from the Live page.'
+        : state.groqKey
         ? 'Prepared: Groq Whisper transcribes the file with timestamps, then Gemini translates each line. Much faster than real time, and each line appears as it is spoken.'
-        : 'Prepared: Gemini listens to the episode a few minutes ahead, writes each line with its time and translates it. Press play; the first lines take about half a minute. (Whisper is off until you add a Groq key.)'
-        : 'Live (the old method): streams the audio to the Gemini Live API as it plays, a few seconds behind. Uses your own key from the Live page.';
+        : 'Prepared: Gemini listens to the episode a few minutes ahead, writes each line with its time and translates it. Press play; the first lines take about half a minute. (Whisper is off until you add a Groq key.)';
 }
 
 function selectMode(mode) {
