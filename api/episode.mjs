@@ -8,6 +8,7 @@
 const LOOKUP_URL = 'https://itunes.apple.com/lookup';
 const MAX_PIECE_BYTES = 4 * 1048576;
 const MAX_EPISODES = 200;
+const MAX_LISTED = 50;
 const TIMEOUT_MS = 20000;
 const USER_AGENT = 'Mozilla/5.0 (compatible; GeminiLiveTranslator/1.0; podcast episode fetch)';
 
@@ -124,7 +125,7 @@ async function resolveApple(url) {
     if (!episodes.length) throw new Error('No playable episodes were found. Subscriber-only shows have no public audio.');
     if (episodeId && !picked) throw new Error("This episode wasn't found among the show's public episodes. It may be for subscribers only.");
 
-    return { show: show.collectionName || show.trackName || '', episodes: picked ? [picked] : episodes };
+    return { show: show.collectionName || show.trackName || '', episodes: picked ? [picked] : episodes.slice(0, MAX_LISTED) };
 }
 
 async function resolveLink(url) {
@@ -138,7 +139,8 @@ async function resolveLink(url) {
         return { show: url.hostname, episodes: [{ title: name, audioUrl: url.href, date: '', seconds: 0 }] };
     }
     response.body?.cancel();
-    return readFeed(url);
+    const feed = await readFeed(url);
+    return { ...feed, episodes: feed.episodes.slice(0, MAX_LISTED) };
 }
 
 // -----------------------------------------------------------------------------
