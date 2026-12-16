@@ -26,6 +26,10 @@ const REQUEST_TIMEOUT_MS = 90000;
 // well inside Groq's 25 MB free-tier limit. The first piece is short so playback starts sooner
 const PIECE_SECONDS = { min: 200, max: 240 };
 const FIRST_PIECE_SECONDS = { min: 20, max: 30 };
+// Without Groq, Gemini both listens and translates, which takes about as long as the audio
+// itself. Shorter pieces, two at a time, keep it ahead of the player
+const GEMINI_PIECE_SECONDS = { min: 75, max: 100 };
+const GEMINI_PARALLEL = 2;
 // Groq's free tier allows about 20 transcriptions a minute, so pieces start at least this
 // far apart and the limit isn't hit in the first place
 const MIN_GAP_BETWEEN_PIECES_MS = 3200;
@@ -153,8 +157,9 @@ Return only JSON in this shape: {"language": "<language spoken, in English>", "l
 }
 
 async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, modelChoice) {
+    // Listening to audio is slow, so "automatic" tries the fastest model first here
     const models = modelChoice === AUTO_TRANSLATION
-        ? TRANSLATION_MODELS
+        ? [...TRANSLATION_MODELS].sort((a, b) => Number(b.label.includes('fastest')) - Number(a.label.includes('fastest')))
         : TRANSLATION_MODELS.filter(model => model.id === modelChoice);
     const audio = await wavToBase64(wavBuffer);
     let lastError = null;
@@ -204,6 +209,7 @@ export class FileSubtitlePipeline {
     constructor({ groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, savedRanges = [] }) {
         Object.assign(this, { groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError });
         this.ranges = savedRanges.map(range => [...range]);
+        this.pending = [];
         this.stopped = false;
         this.duration = 0;
         this.sourceLanguage = '';
@@ -228,11 +234,13 @@ export class FileSubtitlePipeline {
         return Math.min(this.ranges.reduce((sum, [start, end]) => sum + (end - start), 0) / this.duration, 1);
     }
 
-    nextStart(position) {
+    // With withPending, parts being worked on now are skipped too
+    nextStart(position, withPending = false) {
+        const ranges = withPending ? [...this.ranges, ...this.pending] : this.ranges;
         let moved = true;
         while (moved) {
             moved = false;
-            for (const [start, end] of this.ranges) {
+            for (const [start, end] of ranges) {
                 if (position >= start - 0.5 && position < end) {
                     position = end;
                     moved = true;
@@ -255,23 +263,36 @@ export class FileSubtitlePipeline {
         this.duration = samples.length / SAMPLE_RATE;
         this.timing.startedAt = performance.now();
 
-        while (!this.stopped) {
+        const parallel = this.groqKey ? 1 : GEMINI_PARALLEL;
+        const longPiece = this.groqKey ? PIECE_SECONDS : GEMINI_PIECE_SECONDS;
+        let failed = false;
+        while (!this.stopped && !failed) {
+            if (this.pending.length >= parallel) {
+                await wait(200);
+                continue;
+            }
             // Onward from where you're listening first, then any part skipped earlier
-            let start = this.nextStart(this.getPlayhead());
-            if (start >= this.duration - 0.5) start = this.nextStart(0);
+            let start = this.nextStart(this.getPlayhead(), true);
+            if (start >= this.duration - 0.5) start = this.nextStart(0, true);
             if (start >= this.duration - 0.5) {
-                this.reportFinished();
+                if (!this.pending.length) this.reportFinished();
                 await wait(IDLE_CHECK_MS);
                 continue;
             }
 
             const startSample = Math.floor(start * SAMPLE_RATE);
-            const continuesDone = this.ranges.some(([, end]) => Math.abs(end - start) < 0.01);
-            const endSample = findQuietCut(samples, startSample, continuesDone ? PIECE_SECONDS : FIRST_PIECE_SECONDS);
+            const continuesDone = [...this.ranges, ...this.pending].some(([, end]) => Math.abs(end - start) < 0.01);
+            const endSample = findQuietCut(samples, startSample, continuesDone ? longPiece : FIRST_PIECE_SECONDS);
             const end = endSample / SAMPLE_RATE;
 
-            const ok = await this.processPiece(samples.subarray(startSample, endSample), start, end);
-            if (!ok || this.stopped) return;
+            const range = [start, end];
+            this.pending.push(range);
+            this.processPiece(samples.subarray(startSample, endSample), start, end).then(ok => {
+                this.pending = this.pending.filter(item => item !== range);
+                if (!ok) failed = true;
+            });
+            // The next piece starts after a short gap, so the first lines come back first
+            await wait(parallel > 1 ? 1500 : 0);
         }
     }
 
