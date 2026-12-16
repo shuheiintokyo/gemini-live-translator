@@ -97,7 +97,16 @@ dialog::backdrop {
     color: #ffe680;
 }
 
+/* Same size: both languages share the space equally, in white */
+.sub-block.is-equal .sub-current,
+.sub-block.is-equal .sub-prev {
+    font-size: 19px;
+    font-weight: 600;
+    color: #ffffff;
+}
+
 @media (min-width: 640px) {
     .sub-block .sub-current, .sub-block .sub-prev { font-size: 17px; }
     .sub-block.is-focus .sub-current, .sub-block.is-focus .sub-prev { font-size: 26px; }
+    .sub-block.is-equal .sub-current, .sub-block.is-equal .sub-prev { font-size: 22px; }
 }

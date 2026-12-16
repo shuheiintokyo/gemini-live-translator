@@ -39,7 +39,8 @@ const state = {
     episodeName: '',
     lines: [],
     buffers: { original: '', translation: '' },
-    focus: localStorage.getItem('gemini_podcast_focus') === 'original' ? 'original' : 'translation',
+    // Same size for both by default; Original or Translation makes that one large
+    focus: ['original', 'translation'].includes(localStorage.getItem('podcast_text_size')) ? localStorage.getItem('podcast_text_size') : 'equal',
     // Prepared reads ahead of the player and times each line; Live follows the audio as it plays
     mode: localStorage.getItem('gemini_podcast_mode') === 'live' ? 'live' : 'prepared',
     episodeFile: null,
@@ -342,9 +343,10 @@ function onSubtitleText(kind, text) {
 }
 
 function applyFocus() {
-    localStorage.setItem('gemini_podcast_focus', state.focus);
+    localStorage.setItem('podcast_text_size', state.focus);
     $('sub-original-block').classList.toggle('is-focus', state.focus === 'original');
     $('sub-translation-block').classList.toggle('is-focus', state.focus === 'translation');
+    ['sub-original-block', 'sub-translation-block'].forEach(id => $(id).classList.toggle('is-equal', state.focus === 'equal'));
     document.querySelectorAll('.btn-focus-pill').forEach(btn => {
         const isSelected = btn.getAttribute('data-focus') === state.focus;
         btn.setAttribute('aria-checked', String(isSelected));
