@@ -92,8 +92,8 @@
                     <details id="api-keys" class="rounded-xl bg-surface-container-high/60 border border-white/[0.06]">
                         <summary class="p-space-sm cursor-pointer font-label-sm text-label-sm text-on-surface-variant uppercase">API keys</summary>
                         <div class="px-space-sm pb-space-sm flex flex-col gap-space-xs text-body-sm text-on-surface-variant leading-snug">
-                            <p>Prepared subtitles use Groq to transcribe and Gemini to translate. The keys are saved on this device only and sent only to Groq and Google.</p>
-                            <label for="groq-key-input" class="text-label-sm uppercase">Groq API key · <a class="underline text-secondary" href="https://console.groq.com/keys" target="_blank" rel="noopener">get one</a></label>
+                            <p>Only the Gemini key is needed: Gemini listens and translates. A Groq key is optional; with it, Groq Whisper writes the lines and their timing is more exact. Keys are saved on this device only and sent only to Groq and Google.</p>
+                            <label for="groq-key-input" class="text-label-sm uppercase">Groq API key (optional) · <a class="underline text-secondary" href="https://console.groq.com/keys" target="_blank" rel="noopener">get one</a></label>
                             <input id="groq-key-input" type="password" autocomplete="off" placeholder="Paste your Groq key" class="bg-surface-container-high text-on-surface p-2 rounded-lg border border-white/[0.08] outline-none text-xs" />
                             <label for="gemini-key-input" class="text-label-sm uppercase">Gemini API key · <a class="underline text-secondary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">get one</a></label>
                             <input id="gemini-key-input" type="password" autocomplete="off" placeholder="Paste your Gemini key" class="bg-surface-container-high text-on-surface p-2 rounded-lg border border-white/[0.08] outline-none text-xs" />

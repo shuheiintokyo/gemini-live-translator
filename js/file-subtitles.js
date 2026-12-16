@@ -133,6 +133,72 @@ async function translateWithGemini(apiKey, lines, targetLanguage, sourceLanguage
     throw lastError;
 }
 
+// Without a Groq key, Gemini listens to each piece itself: it writes the lines with their
+// times and translates them in the same answer. Times are less exact than Whisper's
+function wavToBase64(wavBuffer) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(new Blob([wavBuffer], { type: 'audio/wav' }));
+    });
+}
+
+function buildListenPrompt(seconds, targetLanguage) {
+    return `This is a ${Math.round(seconds)}-second clip from a podcast.
+Write down everything that is said, in the language it is spoken, as subtitle lines of one sentence or a short phrase each (about two TV subtitle lines at most).
+For each line give its start and end time in seconds from the start of this clip, as numbers with one decimal place, and translate it into ${targetLanguage}. Keep names, numbers and amounts exact.
+If nobody speaks, return an empty list.
+Return only JSON in this shape: {"language": "<language spoken, in English>", "lines": [{"start": 0.0, "end": 3.2, "text": "<what was said>", "translation": "<translation>"}]}`;
+}
+
+async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, modelChoice) {
+    const models = modelChoice === AUTO_TRANSLATION
+        ? TRANSLATION_MODELS
+        : TRANSLATION_MODELS.filter(model => model.id === modelChoice);
+    const audio = await wavToBase64(wavBuffer);
+    let lastError = null;
+    for (const model of models) {
+        try {
+            const response = await fetch(`${GEMINI_API_BASE}/${model.id}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS * 2),
+                body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [
+                        { inlineData: { mimeType: 'audio/wav', data: audio } },
+                        { text: buildListenPrompt(seconds, targetLanguage) }
+                    ] }],
+                    generationConfig: {
+                        responseMimeType: 'application/json',
+                        temperature: 0.1,
+                        thinkingConfig: { thinkingLevel: model.thinkingLevel }
+                    }
+                })
+            });
+            if (!response.ok) throw new ServiceError(response.status, await providerMessage(response));
+            const data = await response.json();
+            const text = (data.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
+            const parsed = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
+            const lines = (Array.isArray(parsed) ? parsed : parsed.lines || [])
+                .map(line => ({
+                    start: Number(line.start),
+                    end: Number(line.end),
+                    text: String(line.text || '').trim(),
+                    translation: String(line.translation || '').trim()
+                }))
+                .filter(line => line.text && Number.isFinite(line.start))
+                .sort((a, b) => a.start - b.start);
+            return { language: parsed.language || null, lines };
+        } catch (err) {
+            lastError = err;
+            console.warn('Gemini listening failed:', model.id, err.status || err.name, err.message);
+            if ([400, 401, 403].includes(err.status)) break;
+        }
+    }
+    throw lastError;
+}
+
 export class FileSubtitlePipeline {
     // savedRanges are parts already done earlier (kept on this device), which are skipped
     constructor({ groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, savedRanges = [] }) {
@@ -215,32 +281,48 @@ export class FileSubtitlePipeline {
         if (sinceLast < MIN_GAP_BETWEEN_PIECES_MS) await wait(MIN_GAP_BETWEEN_PIECES_MS - sinceLast);
         this.lastPieceStartedAt = performance.now();
 
-        this.onStatus(`Transcribing ${formatDuration(start)}–${formatDuration(end)} with ${this.whisperModel} (${percent}% done)…`);
-        const transcribeStarted = performance.now();
         const wav = encodeWav(pieceSamples);
-        const transcript = await this.callWithRetries('Groq', () => transcribeWithGroq(this.groqKey, wav, this.whisperModel));
-        if (!transcript) return false;
-        this.timing.transcribeMs += performance.now() - transcribeStarted;
-        if (transcript.language && !this.sourceLanguage) {
-            this.sourceLanguage = transcript.language;
-            this.onLanguage(transcript.language);
-        }
-
-        const lines = transcript.segments.map((segment, id) => ({ id, text: segment.text }));
+        let segments;
         let translations = new Map();
-        if (lines.length) {
-            this.onStatus(`Translating ${lines.length} lines with Gemini (${percent}% done)…`);
-            const translateStarted = performance.now();
-            const translated = await this.callWithRetries('Gemini', () => translateWithGemini(this.geminiKey, lines, this.targetLang.name, this.sourceLanguage, this.translationModel));
-            if (!translated) return false;
-            this.timing.translateMs += performance.now() - translateStarted;
-            translations = new Map(translated.map(item => [item.id, item.text]));
+        if (this.groqKey) {
+            this.onStatus(`Transcribing ${formatDuration(start)}–${formatDuration(end)} with ${this.whisperModel} (${percent}% done)…`);
+            const transcribeStarted = performance.now();
+            const transcript = await this.callWithRetries('Groq', () => transcribeWithGroq(this.groqKey, wav, this.whisperModel));
+            if (!transcript) return false;
+            this.timing.transcribeMs += performance.now() - transcribeStarted;
+            if (transcript.language && !this.sourceLanguage) {
+                this.sourceLanguage = transcript.language;
+                this.onLanguage(transcript.language);
+            }
+            segments = transcript.segments;
+
+            const lines = segments.map((segment, id) => ({ id, text: segment.text }));
+            if (lines.length) {
+                this.onStatus(`Translating ${lines.length} lines with Gemini (${percent}% done)…`);
+                const translateStarted = performance.now();
+                const translated = await this.callWithRetries('Gemini', () => translateWithGemini(this.geminiKey, lines, this.targetLang.name, this.sourceLanguage, this.translationModel));
+                if (!translated) return false;
+                this.timing.translateMs += performance.now() - translateStarted;
+                translations = new Map(translated.map(item => [item.id, item.text]));
+            }
+        } else {
+            this.onStatus(`Gemini is listening to ${formatDuration(start)}–${formatDuration(end)} and translating (${percent}% done)…`);
+            const listenStarted = performance.now();
+            const heard = await this.callWithRetries('Gemini', () => listenWithGemini(this.geminiKey, wav, end - start, this.targetLang.name, this.translationModel));
+            if (!heard) return false;
+            this.timing.transcribeMs += performance.now() - listenStarted;
+            if (heard.language && !this.sourceLanguage) {
+                this.sourceLanguage = heard.language;
+                this.onLanguage(heard.language);
+            }
+            segments = heard.lines;
+            translations = new Map(heard.lines.map((line, id) => [id, line.translation]));
         }
 
         // Whisper sometimes gives a time just past the end of the piece; keeping each line
         // inside its piece stops it overlapping the next piece's lines
         const pieceLength = end - start;
-        const cues = transcript.segments.map((segment, id) => ({
+        const cues = segments.map((segment, id) => ({
             start: start + Math.min(Math.max(0, segment.start), pieceLength - 0.5),
             end: start + Math.min(pieceLength, Math.max(segment.end, segment.start + 0.5)),
             original: segment.text,

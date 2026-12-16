@@ -437,15 +437,15 @@ async function startPrepared({ forget = false } = {}) {
 async function beginPrepared(forget) {
     clearTranscript();
     if (!state.episodeFile) return;
-    if (!state.groqKey || !state.apiKey) {
-        setStatus(`Add your ${!state.groqKey && !state.apiKey ? 'Groq and Gemini keys' : !state.groqKey ? 'Groq key' : 'Gemini key'} under "API keys" on the left to prepare subtitles.`);
+    if (!state.apiKey) {
+        setStatus('Add your Gemini key under "API keys" to prepare subtitles. A Groq key is optional: it makes the timing more exact.');
         $('api-keys').open = true;
         return;
     }
 
     // Anything prepared before for this episode and language is reused, not requested again
     // Lines made with other models are kept separately, so switching never mixes them
-    const cacheKey = subtitleCacheKey(state.episodeFile, state.targetLang, `whisper:${state.whisperModel}:${state.translationModel}`);
+    const cacheKey = subtitleCacheKey(state.episodeFile, state.targetLang, state.groqKey ? `whisper:${state.whisperModel}:${state.translationModel}` : `gemini-listen:${state.translationModel}`);
     const startedFor = state.episodeFile;
     if (forget) await deleteSavedSubtitles(cacheKey);
     const saved = forget ? null : await loadSavedSubtitles(cacheKey);
@@ -752,13 +752,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('groq-key-input').value = state.groqKey;
     $('gemini-key-input').value = state.apiKey;
-    if (!state.groqKey || !state.apiKey) $('api-keys').open = true;
+    if (!state.apiKey) $('api-keys').open = true;
     $('save-keys-btn').addEventListener('click', () => {
         state.groqKey = $('groq-key-input').value.trim();
         state.apiKey = $('gemini-key-input').value.trim();
         localStorage.setItem('groq_api_key', state.groqKey);
         localStorage.setItem('gemini_api_key', state.apiKey);
-        if (state.groqKey && state.apiKey) $('api-keys').open = false;
+        if (state.apiKey) $('api-keys').open = false;
         showToast("Keys saved on this device", "success", "key");
         if (state.mode === 'prepared' && state.episodeFile) startPrepared();
     });
@@ -771,9 +771,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (state.mode === 'live' && !isSessionActive()) startSubtitles();
         if (state.mode === 'prepared') {
             // Without both keys nothing can be prepared, so the episode just plays and says why
-            if (!state.groqKey || !state.apiKey) {
+            if (!state.apiKey) {
                 state.isBuffering = false;
-                setStatus(`Playing without subtitles: add your ${!state.groqKey && !state.apiKey ? 'Groq and Gemini keys' : !state.groqKey ? 'Groq key' : 'Gemini key'} under "API keys" and tap Save keys.`);
+                setStatus('Playing without subtitles: add your Gemini key under "API keys" and tap Save keys.');
                 $('api-keys').open = true;
                 return;
             }
