@@ -760,6 +760,7 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('gemini_api_key', state.apiKey);
         if (state.apiKey) $('api-keys').open = false;
         showToast("Keys saved on this device", "success", "key");
+        applyMode();
         if (state.mode === 'prepared' && state.episodeFile) startPrepared();
     });
 
@@ -830,8 +831,14 @@ function applyMode() {
             ? 'bg-primary-container text-on-primary-container font-bold'
             : 'text-on-surface-variant hover:text-on-surface'}`;
     });
-    $('mode-hint').textContent = state.mode === 'prepared'
+    // Without a Groq key, Gemini does the listening too, so the Whisper choice doesn't apply
+    const whisperSelect = $('whisper-model-select');
+    whisperSelect.disabled = !state.groqKey;
+    whisperSelect.title = state.groqKey ? '' : 'Add a Groq key to use Whisper';
+    whisperSelect.classList.toggle('opacity-50', !state.groqKey);
+    $('mode-hint').textContent = state.mode !== 'prepared' ? '' : state.groqKey
         ? 'Prepared: Groq Whisper transcribes the file with timestamps, then Gemini translates each line. Much faster than real time, and each line appears as it is spoken.'
+        : 'Prepared: Gemini listens to the episode a few minutes ahead, writes each line with its time and translates it. Press play; the first lines take about half a minute. (Whisper is off until you add a Groq key.)'
         : 'Live (the old method): streams the audio to the Gemini Live API as it plays, a few seconds behind. Uses your own key from the Live page.';
 }
 
