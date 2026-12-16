@@ -40,35 +40,53 @@
             <aside class="lg:col-span-4 flex flex-col gap-space-md w-full">
                 <div class="rounded-2xl bg-surface-container-low/90 p-space-md flex flex-col gap-space-sm shadow-xl border border-white/[0.04]">
                     <span class="font-headline-sm text-body-md font-semibold">Episodes</span>
-                    <div class="grid grid-cols-2 gap-space-xs">
-                        <label class="flex items-center justify-center gap-1 px-space-sm py-2 rounded-xl bg-surface-container-high text-on-surface font-bold text-label-md cursor-pointer text-center">
+                    <!-- iPhone: the Podcasts app's downloads can't be opened here, so its share link is used -->
+                    <form id="link-form" class="flex flex-col gap-space-xs">
+                        <label for="link-input" class="text-label-sm text-on-surface-variant uppercase">Podcast link</label>
+                        <div class="flex gap-space-xs">
+                            <input id="link-input" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link from Podcasts" class="flex-1 min-w-0 bg-surface-container-high text-on-surface p-2 rounded-xl border border-white/[0.08] outline-none text-xs" />
+                            <button id="link-paste-btn" type="button" class="px-3 py-2 rounded-xl bg-surface-container-high text-on-surface font-bold text-label-sm cursor-pointer">Paste</button>
+                            <button id="link-go-btn" type="submit" class="px-3 py-2 rounded-xl bg-primary-container text-on-primary-container font-bold text-label-sm cursor-pointer">Open</button>
+                        </div>
+                        <p id="link-status" class="text-[11px] text-on-surface-variant leading-snug min-h-[1.2em]"></p>
+                        <div id="link-results" class="flex flex-col gap-space-xs max-h-[40vh] overflow-y-auto"></div>
+                    </form>
+                    <div id="file-buttons" class="grid grid-cols-2 gap-space-xs">
+                        <label id="folder-button" class="flex items-center justify-center gap-1 px-space-sm py-2 rounded-xl bg-surface-container-high text-on-surface font-bold text-label-md cursor-pointer text-center">
                             <span class="material-symbols-outlined text-[18px]">folder_open</span>Podcasts folder
                             <input id="folder-input" type="file" webkitdirectory multiple class="hidden" />
                         </label>
                         <label class="flex items-center justify-center gap-1 px-space-sm py-2 rounded-xl bg-secondary text-on-secondary font-bold text-label-md cursor-pointer text-center">
                             <span class="material-symbols-outlined text-[18px]">audio_file</span>One file
-                            <input id="file-input" type="file" accept="audio/*" class="hidden" />
+                            <input id="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" class="hidden" />
                         </label>
                     </div>
                     <details id="podcast-help" class="rounded-xl bg-surface-container-high/60 border border-white/[0.06]" open>
                         <summary class="p-space-sm cursor-pointer font-label-sm text-label-sm text-on-surface-variant uppercase">Where are my podcasts?</summary>
                         <div class="px-space-sm pb-space-sm flex flex-col gap-space-xs text-body-sm text-on-surface-variant leading-snug">
-                            <p>This page can't sign in to Apple Podcasts or reach your iPhone, but on a Mac it can open episodes you've downloaded in the Podcasts app.</p>
+                            <p class="font-bold text-on-surface">On iPhone</p>
+                            <p>The Podcasts app keeps its downloads to itself, so use the episode's link instead.</p>
                             <ol class="list-decimal pl-5 flex flex-col gap-1">
-                                <li>Download the episode in the Podcasts app on this Mac.</li>
-                                <li>Click <strong class="text-on-surface">One file</strong>.</li>
-                                <li>In the window's sidebar, under <strong class="text-on-surface">Media</strong>, click <strong class="text-on-surface">Music</strong>, then open <strong class="text-on-surface">Podcasts</strong> and the show.</li>
-                                <li>Choose the episode and click <strong class="text-on-surface">Upload</strong> or <strong class="text-on-surface">Open</strong>. The file stays on your Mac. In Prepared mode the audio goes to Groq to be transcribed and the text to Gemini to be translated; in Live mode the audio goes to Gemini.</li>
+                                <li>In Podcasts, press and hold the episode (or tap <strong class="text-on-surface">•••</strong>), tap <strong class="text-on-surface">Share</strong>, then <strong class="text-on-surface">Copy Link</strong>.</li>
+                                <li>Come back here and tap <strong class="text-on-surface">Paste</strong>, then <strong class="text-on-surface">Open</strong>. The episode is fetched from the show's public feed.</li>
+                                <li>A show's link lists its recent episodes; tap one to open it.</li>
                             </ol>
-                            <p>Episodes from paid subscriptions may not play.</p>
+                            <p>An audio file saved in the Files app opens with <strong class="text-on-surface">One file</strong>. Subscriber-only episodes have no public audio, so they can't be opened.</p>
                             <details class="pt-1">
-                                <summary class="cursor-pointer text-label-md text-secondary">List all downloaded episodes at once</summary>
+                                <summary class="cursor-pointer text-label-md text-secondary">On a Mac</summary>
                                 <div class="flex flex-col gap-space-xs pt-space-xs">
-                                    <p>Click <strong class="text-on-surface">Podcasts folder</strong>, press <strong class="text-on-surface">Cmd+Shift+G</strong>, paste this path and choose that folder. Many episodes there have no title, so they show by date.</p>
+                                    <ol class="list-decimal pl-5 flex flex-col gap-1">
+                                        <li>Download the episode in the Podcasts app on this Mac.</li>
+                                        <li>Click <strong class="text-on-surface">One file</strong>.</li>
+                                        <li>In the window's sidebar, under <strong class="text-on-surface">Media</strong>, click <strong class="text-on-surface">Music</strong>, then open <strong class="text-on-surface">Podcasts</strong> and the show.</li>
+                                        <li>Choose the episode and click <strong class="text-on-surface">Upload</strong> or <strong class="text-on-surface">Open</strong>.</li>
+                                    </ol>
+                                    <p>To list all downloaded episodes at once, click <strong class="text-on-surface">Podcasts folder</strong>, press <strong class="text-on-surface">Cmd+Shift+G</strong>, paste this path and choose that folder. Many episodes there have no title, so they show by date.</p>
                                     <code id="podcasts-path" class="p-2 rounded-lg bg-surface-container-lowest text-[11px] text-on-surface break-all">~/Library/Group Containers/243LU875E5.groups.com.apple.podcasts/Library/Cache</code>
                                     <button id="copy-path-btn" class="self-start text-secondary font-bold text-label-md cursor-pointer" type="button">Copy this path</button>
                                 </div>
                             </details>
+                            <p class="text-[11px]">Files stay on this device. In Prepared mode the audio goes to Groq to be transcribed and the text to Gemini to be translated; in Live mode the audio goes to Gemini.</p>
                         </div>
                     </details>
                     <details id="api-keys" class="rounded-xl bg-surface-container-high/60 border border-white/[0.06]">

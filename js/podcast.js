@@ -5,6 +5,7 @@ import { connectGeminiLive, disconnectGeminiLive, isSessionActive } from './webs
 import { decodeEpisode } from './episode-audio.js';
 import { AUTO_TRANSLATION, FileSubtitlePipeline, TRANSLATION_MODELS, WHISPER_MODELS } from './file-subtitles.js';
 import { deleteSavedSubtitles, loadSavedSubtitles, saveSubtitles, subtitleCacheKey } from './subtitle-cache.js';
+import { downloadEpisode, resolveEpisodeLink } from './episode-link.js';
 
 // Live Translate transcribes and translates continuously, which suits long talk
 const SUBTITLE_MODEL = LIVE_MODELS.find(m => m.isTranslateModel);
@@ -128,6 +129,109 @@ async function loadEpisodes(fileList) {
     $('podcast-help').open = false;
     renderEpisodes();
     if (state.episodes.length === 1) selectEpisode(state.episodes[0]);
+}
+
+// -----------------------------------------------------------------------------
+// Episodes from a podcast link (the iPhone way in)
+// -----------------------------------------------------------------------------
+// iPhones and iPads can't pick folders, and the Podcasts app's downloads aren't in Files
+const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function setLinkStatus(text) {
+    $('link-status').textContent = text;
+}
+
+function linkEpisodeMeta(episode) {
+    const date = episode.date ? new Date(episode.date).toLocaleDateString() : '';
+    const length = episode.seconds ? `${Math.round(episode.seconds / 60)} min` : '';
+    return [date, length].filter(Boolean).join(' · ');
+}
+
+async function openLinkEpisode(episode, show) {
+    if (state.isFetchingLink) return;
+    state.isFetchingLink = true;
+    $('link-go-btn').disabled = true;
+    try {
+        setLinkStatus(`Getting "${episode.title}"…`);
+        const file = await downloadEpisode(episode, (received, total) => {
+            const mb = (received / 1048576).toFixed(1);
+            setLinkStatus(total
+                ? `Getting the episode… ${Math.round((received / total) * 100)}% (${mb} of ${(total / 1048576).toFixed(1)} MB)`
+                : `Getting the episode… ${mb} MB`);
+        });
+        setLinkStatus(`Ready: ${episode.title}`);
+        $('link-results').innerHTML = '';
+        addEpisode({ file, title: episode.title, show });
+    } catch (err) {
+        console.error('Episode download failed:', err);
+        setLinkStatus(err.message || "The episode couldn't be fetched.");
+        showToast("The episode couldn't be fetched", 'error', 'error');
+    } finally {
+        state.isFetchingLink = false;
+        $('link-go-btn').disabled = false;
+    }
+}
+
+function renderLinkResults(result) {
+    const list = $('link-results');
+    list.innerHTML = '';
+    result.episodes.forEach(episode => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'flex flex-col items-start gap-0.5 p-space-sm rounded-xl text-left bg-surface-container-high/70 hover:bg-surface-variant border border-white/[0.04] cursor-pointer';
+        const title = document.createElement('span');
+        title.className = 'text-body-sm font-bold text-on-surface line-clamp-2';
+        title.textContent = episode.title || 'Untitled episode';
+        const meta = document.createElement('span');
+        meta.className = 'text-[11px] text-on-surface-variant';
+        meta.textContent = linkEpisodeMeta(episode);
+        btn.append(title, meta);
+        btn.addEventListener('click', () => openLinkEpisode(episode, result.show));
+        list.appendChild(btn);
+    });
+}
+
+async function openLink(event) {
+    event?.preventDefault();
+    const link = $('link-input').value.trim();
+    if (!link) {
+        setLinkStatus('Paste the link you copied in the Podcasts app first.');
+        return;
+    }
+    if (state.isFetchingLink) return;
+    $('link-results').innerHTML = '';
+    setLinkStatus('Looking up the link…');
+    try {
+        const result = await resolveEpisodeLink(link);
+        if (result.episodes.length === 1) {
+            await openLinkEpisode(result.episodes[0], result.show);
+        } else {
+            setLinkStatus(`${result.show || 'This show'}: choose an episode.`);
+            renderLinkResults(result);
+        }
+    } catch (err) {
+        setLinkStatus(err.message);
+    }
+}
+
+async function pasteLink() {
+    try {
+        $('link-input').value = (await navigator.clipboard.readText()).trim();
+        if ($('link-input').value) openLink();
+    } catch {
+        // Clipboard reading can be refused; pasting by hand still works
+        $('link-input').focus();
+        setLinkStatus('Press and hold the box above, then tap Paste.');
+    }
+}
+
+// A fetched episode joins the list and starts straight away
+function addEpisode(episode) {
+    state.episodes = [episode, ...state.episodes.filter(e => e.title !== episode.title || e.file.size !== episode.file.size)];
+    $('podcast-help').open = false;
+    renderEpisodes();
+    selectEpisode(episode);
 }
 
 function renderEpisodes() {
@@ -621,6 +725,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     $('folder-input').addEventListener('change', (e) => loadEpisodes(e.target.files));
     $('file-input').addEventListener('change', (e) => loadEpisodes(e.target.files));
+    $('link-form').addEventListener('submit', openLink);
+    $('link-paste-btn').addEventListener('click', pasteLink);
+    if (isAppleMobile) {
+        // Folders can't be chosen on iPhone, so only the single-file button is left
+        $('folder-button').classList.add('hidden');
+        $('file-buttons').classList.replace('grid-cols-2', 'grid-cols-1');
+    }
     const whisperSelect = $('whisper-model-select');
     WHISPER_MODELS.forEach(model => whisperSelect.add(new Option(model.label, model.id)));
     whisperSelect.value = state.whisperModel;
