@@ -770,6 +770,13 @@ document.addEventListener('DOMContentLoaded', () => {
     audioEl.addEventListener('play', () => {
         if (state.mode === 'live' && !isSessionActive()) startSubtitles();
         if (state.mode === 'prepared') {
+            // Without both keys nothing can be prepared, so the episode just plays and says why
+            if (!state.groqKey || !state.apiKey) {
+                state.isBuffering = false;
+                setStatus(`Playing without subtitles: add your ${!state.groqKey && !state.apiKey ? 'Groq and Gemini keys' : !state.groqKey ? 'Groq key' : 'Gemini key'} under "API keys" and tap Save keys.`);
+                $('api-keys').open = true;
+                return;
+            }
             if (!state.preparer && !state.isStartingPrepared) startPrepared();
             if (hasBufferAhead(START_BUFFER_SECONDS)) {
                 state.isBuffering = false;
