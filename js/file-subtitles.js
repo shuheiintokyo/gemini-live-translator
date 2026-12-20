@@ -21,6 +21,9 @@ export const TRANSLATION_MODELS = [
 // "auto" tries the models above in order; any other value uses only that model
 export const AUTO_TRANSLATION = 'auto';
 const REQUEST_TIMEOUT_MS = 90000;
+// Translating a few dozen lines normally takes seconds; a model that hangs longer is
+// given up on so the next one is tried instead of waiting the full 90 s
+const TRANSLATION_TIMEOUT_MS = 30000;
 
 // About 4 minutes per piece: 16kHz mono WAV is 32 KB a second, so a piece is under 8 MB,
 // well inside Groq's 25 MB free-tier limit. The first piece is short so playback starts sooner
@@ -111,7 +114,7 @@ async function translateWithGemini(apiKey, lines, targetLanguage, sourceLanguage
             const response = await fetch(`${GEMINI_API_BASE}/${model.id}:generateContent?key=${encodeURIComponent(apiKey)}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+                signal: AbortSignal.timeout(TRANSLATION_TIMEOUT_MS),
                 body: JSON.stringify({
                     contents: [{ role: 'user', parts: [{ text: buildTranslationPrompt(lines, targetLanguage, sourceLanguage) }] }],
                     generationConfig: {
