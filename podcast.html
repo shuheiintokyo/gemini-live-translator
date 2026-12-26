@@ -276,17 +276,17 @@
         <div class="dock-inner">
             <div class="flex items-center gap-space-sm">
                 <span id="dock-time" class="dock-time">0:00</span>
-                <input id="dock-progress" type="range" min="0" max="0" step="0.1" value="0" class="dock-progress" aria-label="Position in episode" />
+                <input id="dock-progress" title="Drag to move through the episode" type="range" min="0" max="0" step="0.1" value="0" class="dock-progress" aria-label="Position in episode" />
                 <span id="dock-duration" class="dock-time text-right">0:00</span>
             </div>
             <div class="dock-controls">
-                <button id="dock-speed" type="button" class="dock-small" aria-label="Playback speed">1×</button>
-                <button id="dock-prev" type="button" class="dock-btn" aria-label="Previous line"><span class="material-symbols-outlined">skip_previous</span></button>
-                <button id="dock-repeat" type="button" class="dock-btn" aria-label="Replay this line"><span class="material-symbols-outlined">replay</span></button>
-                <button id="dock-play" type="button" class="dock-play" aria-label="Play"><span id="dock-play-icon" class="material-symbols-outlined">play_arrow</span></button>
-                <button id="dock-next" type="button" class="dock-btn" aria-label="Next line"><span class="material-symbols-outlined">skip_next</span></button>
-                <button id="dock-loop" type="button" class="dock-btn" aria-pressed="false" aria-label="Loop this line"><span class="material-symbols-outlined">repeat_one</span></button>
-                <button id="dock-autopause" type="button" class="dock-small" aria-pressed="false" aria-label="Pause after each line" title="Pause after each line"><span class="material-symbols-outlined text-[18px]">pause_presentation</span></button>
+                <button id="dock-speed" data-tip="Playback speed (tap to change)" type="button" class="dock-small" aria-label="Playback speed">1×</button>
+                <button id="dock-prev" data-tip="Previous line" type="button" class="dock-btn" aria-label="Previous line"><span class="material-symbols-outlined">skip_previous</span></button>
+                <button id="dock-repeat" data-tip="Hear this line again" type="button" class="dock-btn" aria-label="Replay this line"><span class="material-symbols-outlined">replay</span></button>
+                <button id="dock-play" data-tip="Play / pause (Space)" type="button" class="dock-play" aria-label="Play"><span id="dock-play-icon" class="material-symbols-outlined">play_arrow</span></button>
+                <button id="dock-next" data-tip="Next line" type="button" class="dock-btn" aria-label="Next line"><span class="material-symbols-outlined">skip_next</span></button>
+                <button id="dock-loop" data-tip="Loop this line until you tap again" type="button" class="dock-btn" aria-pressed="false" aria-label="Loop this line"><span class="material-symbols-outlined">repeat_one</span></button>
+                <button id="dock-autopause" data-tip="Pause after every line" type="button" class="dock-small" aria-pressed="false" aria-label="Pause after each line"><span class="material-symbols-outlined text-[18px]">pause_presentation</span></button>
             </div>
         </div>
     </div>

@@ -58,6 +58,17 @@ class ServiceError extends Error {
     }
 }
 
+// Gemini's error: its text, how long it asks us to wait, and whether the daily allowance is used up
+async function geminiError(response) {
+    let parsed = null;
+    try { parsed = await response.json(); } catch { /* no JSON */ }
+    const details = parsed?.error?.details || [];
+    const delay = details.find(d => d.retryDelay)?.retryDelay;
+    const err = new ServiceError(response.status, String(parsed?.error?.message || '').split('\n')[0].slice(0, 200), delay ? Math.ceil(parseFloat(delay)) : null);
+    err.daily = /PerDay/i.test(JSON.stringify(details));
+    return err;
+}
+
 // A provider's own error text, short enough for the status line
 async function providerMessage(response) {
     try {
@@ -128,7 +139,7 @@ async function translateWithGemini(apiKey, lines, targetLanguage, sourceLanguage
                     }
                 })
             });
-            if (!response.ok) throw new ServiceError(response.status, await providerMessage(response));
+            if (!response.ok) throw await geminiError(response);
             const data = await response.json();
             const text = (data.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
             const parsed = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
@@ -196,7 +207,7 @@ async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, mode
                     }
                 })
             });
-            if (!response.ok) throw new ServiceError(response.status, await providerMessage(response));
+            if (!response.ok) throw await geminiError(response);
             const data = await response.json();
             const text = (data.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
             const parsed = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
@@ -395,6 +406,7 @@ export class FileSubtitlePipeline {
     }
 
     async callWithRetries(service, request) {
+        let rateWaits = 0;
         for (let attempt = 1; attempt <= MAX_ATTEMPTS && !this.stopped; attempt++) {
             try {
                 return await request();
@@ -408,6 +420,17 @@ export class FileSubtitlePipeline {
                 if ([400, 404, 413].includes(err.status)) {
                     this.onError(`${service}: ${err.message}`);
                     return null;
+                }
+                if (err.status === 429 && err.daily) {
+                    this.onError(`${service}'s free daily limit is used up for today. It resets at 17:00 Japan time (midnight in California); the lines made so far stay saved, so press play again then and it carries on.`);
+                    return null;
+                }
+                // A per-minute limit: wait as long as asked and keep going, without counting it as a failure
+                if (err.status === 429 && service === 'Gemini' && rateWaits < 15) {
+                    rateWaits++;
+                    attempt--;
+                    await this.countdown(Math.min(err.retryAfter || 30, MAX_RATE_LIMIT_WAIT_SECONDS), `Waiting for ${service}'s free per-minute limit.`);
+                    continue;
                 }
                 if (err.status === 429) {
                     const waitSeconds = err.retryAfter || 20 * attempt;

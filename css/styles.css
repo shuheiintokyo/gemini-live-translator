@@ -395,3 +395,37 @@ body.hide-tr .tr-text:not(.revealed) { filter: blur(7px); user-select: none; }
 }
 .dock-play .material-symbols-outlined { font-size: 32px; font-variation-settings: 'FILL' 1; }
 .dock-play.is-waiting .material-symbols-outlined { animation: pulse-glow 1.2s ease-in-out infinite; }
+
+/* Colour: a light lime backdrop around the white stage, and a dark player bar whose
+   buttons light up lime */
+body.podcast-page, body.podcast-page.bg-surface { background: linear-gradient(160deg, #f1fbd6 0%, #e2f6b0 55%, #d5f08f 100%) fixed; }
+.podcast-page .stage { border-color: #d3e9a0; box-shadow: 0 10px 30px rgba(70, 100, 10, 0.12); }
+.dock { background: #16171b; border-top: 1px solid #2a2c33; }
+.dock-time { color: #a9adb8; }
+.dock-progress { accent-color: #b8ec3c; }
+.dock-btn, .dock-small { color: #e9ebf0; background: #24262d; }
+.dock-small { color: #e9ebf0; }
+.dock-btn:hover, .dock-small:hover { background: #33363f; color: #d8ff70; }
+.dock-btn:active, .dock-small:active { background: #3d414b; }
+.dock-btn[aria-pressed="true"], .dock-small[aria-pressed="true"] { background: #b8ec3c; color: #16171b; }
+.dock-play { background: #b8ec3c; color: #16171b; box-shadow: 0 0 0 4px rgba(184, 236, 60, 0.18), 0 6px 18px rgba(184, 236, 60, 0.25); }
+.dock-play:hover { background: #c9f55c; }
+
+/* What each button does, shown above it on hover (computers only) */
+.dock [data-tip] { position: relative; }
+@media (hover: hover) {
+    .dock [data-tip]::after {
+        content: attr(data-tip);
+        position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translate(-50%, 4px);
+        white-space: nowrap; pointer-events: none; opacity: 0;
+        padding: 0.35rem 0.6rem; border-radius: 0.5rem;
+        background: #f4ffd9; color: #16171b; font: 600 12px/1.2 "Space Grotesk", sans-serif;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        transition: opacity 0.15s, transform 0.15s;
+    }
+    .dock [data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
+    .dock-controls > [data-tip]:first-child::after { left: 0; transform: translate(0, 4px); }
+    .dock-controls > [data-tip]:first-child:hover::after { transform: translate(0, 0); }
+    .dock-controls > [data-tip]:last-child::after { left: auto; right: 0; transform: translate(0, 4px); }
+    .dock-controls > [data-tip]:last-child:hover::after { transform: translate(0, 0); }
+}

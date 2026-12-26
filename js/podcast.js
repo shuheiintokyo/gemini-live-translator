@@ -55,6 +55,8 @@ const state = {
     highlightedRow: null,
     // Playback is held, like video buffering, until subtitles catch up
     isBuffering: false,
+    // True only while the person wants the episode playing; nothing starts it again after they pause
+    wantPlaying: false,
     resumeBuffer: START_BUFFER_SECONDS,
     bufferStart: { original: 0, translation: 0 }
 };
@@ -547,7 +549,7 @@ function holdForSubtitles(afterStall = false) {
 }
 
 function resumeIfBuffered() {
-    if (!state.isBuffering || !hasBufferAhead(state.resumeBuffer)) return;
+    if (!state.isBuffering || !state.wantPlaying || !hasBufferAhead(state.resumeBuffer)) return;
     state.isBuffering = false;
     clearInterval(state.bufferTimer);
     showPreparedStatus();
@@ -839,7 +841,7 @@ function seekToCue(cue) {
     if (study.loopCue && study.loopCue !== cue) study.loopCue = cue;
     audioEl.currentTime = Math.max(0, cue.start - 0.05);
     study.lastIndex = state.cues.indexOf(cue);
-    if (audioEl.paused) audioEl.play().catch(() => {});
+    if (audioEl.paused) { state.wantPlaying = true; audioEl.play().catch(() => {}); }
     updateStudyButtons();
 }
 
@@ -887,6 +889,7 @@ function studyTick() {
     }
     const index = cueIndexAt(t);
     if (study.autoPause && study.lastIndex !== null && index === study.lastIndex + 1) {
+        state.wantPlaying = false;
         audioEl.pause();
         audioEl.currentTime = state.cues[index].start;
         setStatus('Paused after the line (auto-pause is on). Press play for the next line, or tap the last button on the right to turn auto-pause off.');
@@ -987,6 +990,8 @@ function setMediaSession(episode) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: episode.title, artist: episode.show || 'Podcast Study' });
     // The lock screen's skip buttons move by line
     try {
+        navigator.mediaSession.setActionHandler('play', () => { if (audioEl.paused) $('dock-play').click(); });
+        navigator.mediaSession.setActionHandler('pause', () => { if (!audioEl.paused || state.isBuffering) $('dock-play').click(); });
         navigator.mediaSession.setActionHandler('previoustrack', previousLine);
         navigator.mediaSession.setActionHandler('nexttrack', nextLine);
     } catch { /* not every browser has these */ }
@@ -1014,9 +1019,11 @@ function setupStudy() {
                 openPanel();
                 return;
             }
+            state.wantPlaying = true;
             audioEl.play().catch(() => {});
         } else {
             // A pause by hand also stops waiting for subtitles
+            state.wantPlaying = false;
             state.isBuffering = false;
             clearInterval(state.bufferTimer);
             audioEl.pause();
@@ -1200,6 +1207,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     audioEl.addEventListener('play', () => {
+        // Anything that starts the audio without the person asking (a late subtitle answer,
+        // a media key the page didn't handle) is stopped at once
+        if (!state.wantPlaying) { audioEl.pause(); return; }
         if (state.mode === 'live' && !isSessionActive()) startSubtitles();
         if (state.mode === 'prepared') {
             // Without both keys nothing can be prepared, so the episode just plays and says why
@@ -1235,6 +1245,7 @@ document.addEventListener('DOMContentLoaded', () => {
         study.lastIndex = cueIndexAt(audioEl.currentTime);
         resumeIfBuffered();
     });
+    audioEl.addEventListener('ended', () => { state.wantPlaying = false; });
     audioEl.addEventListener('ended', () => { if (state.mode === 'live') stopSubtitles(); });
     ['play', 'pause', 'ended'].forEach(type => audioEl.addEventListener(type, updateWakeLock));
     document.addEventListener('visibilitychange', updateWakeLock);
