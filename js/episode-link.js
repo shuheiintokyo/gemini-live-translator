@@ -15,7 +15,7 @@ async function readJson(response) {
 
 // The show and its episodes: one when the link is for an episode, recent ones for a show
 export async function resolveEpisodeLink(link) {
-    return readJson(await fetch(`${API}?link=${encodeURIComponent(link)}`));
+    return readJson(await fetch(`${API}?link=${encodeURIComponent(link)}`, { cache: "no-store" }));
 }
 
 function fileName(episode, type) {

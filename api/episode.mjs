@@ -254,7 +254,7 @@ export default async function handler(req, res) {
         const url = publicUrl(req.query.link);
         if (!url) return res.status(400).json({ error: 'Paste a full link that starts with https://' });
         const result = await resolveLink(url);
-        res.setHeader('Cache-Control', 'public, max-age=600');
+        res.setHeader('Cache-Control', 'no-store');
         return res.status(200).json(result);
     } catch (err) {
         const message = err.name === 'TimeoutError' ? 'The podcast site took too long to answer.' : err.message;
