@@ -396,20 +396,78 @@ body.hide-tr .tr-text:not(.revealed) { filter: blur(7px); user-select: none; }
 .dock-play .material-symbols-outlined { font-size: 32px; font-variation-settings: 'FILL' 1; }
 .dock-play.is-waiting .material-symbols-outlined { animation: pulse-glow 1.2s ease-in-out infinite; }
 
-/* Colour: a light lime backdrop around the white stage, and a dark player bar whose
-   buttons light up lime */
-body.podcast-page, body.podcast-page.bg-surface { background: linear-gradient(160deg, #f1fbd6 0%, #e2f6b0 55%, #d5f08f 100%) fixed; }
-.podcast-page .stage { border-color: #d3e9a0; box-shadow: 0 10px 30px rgba(70, 100, 10, 0.12); }
-.dock { background: #16171b; border-top: 1px solid #2a2c33; }
-.dock-time { color: #a9adb8; }
-.dock-progress { accent-color: #b8ec3c; }
-.dock-btn, .dock-small { color: #e9ebf0; background: #24262d; }
-.dock-small { color: #e9ebf0; }
-.dock-btn:hover, .dock-small:hover { background: #33363f; color: #d8ff70; }
-.dock-btn:active, .dock-small:active { background: #3d414b; }
-.dock-btn[aria-pressed="true"], .dock-small[aria-pressed="true"] { background: #b8ec3c; color: #16171b; }
-.dock-play { background: #b8ec3c; color: #16171b; box-shadow: 0 0 0 4px rgba(184, 236, 60, 0.18), 0 6px 18px rgba(184, 236, 60, 0.25); }
-.dock-play:hover { background: #c9f55c; }
+/* =============================================================================
+   Colour for long listening (an hour or more)
+   - The browser's own bar takes its colour from the page background in Safari, so the
+     page background stays plain white and the browser looks as it always did.
+   - 60 / 30 / 10: a very pale green study area (60%), a muted sage for the header and
+     player bar that frame it (30%), and one deep olive for the main actions (10%).
+   - No pure black or pure white glare: warm ink text on warm paper, soft shadows.
+   - Light green behind reading is linked to less visual fatigue; saturation stays low.
+   ========================================================================== */
+.podcast-page {
+    --paper: #fffdf7;        /* the subtitle card */
+    --field: #f1f6e6;        /* the study area around it */
+    --frame: #e4ebd5;        /* header and player bar */
+    --frame-line: #d3ddbf;
+    --ink: #24261f;          /* text: dark warm grey, not black */
+    --ink-soft: #5b5f52;
+    --accent: #4f6f17;       /* deep olive: play, current page, switched-on buttons */
+    --accent-hover: #5e8220;
+    --on-accent: #fbfdf3;
+}
+html:has(body.podcast-page), body.podcast-page, body.podcast-page.bg-surface { background: #ffffff; }
+body.podcast-page, body.podcast-page.text-on-surface { color: var(--ink); }
+body.podcast-page .study-main { background: var(--field); }
+
+/* Header: sage band, current page and Episode button in olive */
+.podcast-page header { background: var(--frame) !important; border-color: var(--frame-line) !important; }
+.podcast-page header .text-primary { color: var(--accent); }
+.podcast-page header .text-on-surface { color: var(--ink); }
+.podcast-page nav { background: #d6e0c2 !important; }
+.podcast-page nav a[aria-current="page"] { background: var(--accent) !important; color: var(--on-accent) !important; }
+.podcast-page nav a:not([aria-current]) { color: #3e4535 !important; }
+.podcast-page .new-btn { background: var(--accent); color: var(--on-accent); }
+.podcast-page .new-btn:hover { background: var(--accent-hover); }
+
+/* The subtitle card: warm paper with a soft edge */
+.podcast-page .stage { background: var(--paper); border-color: #e3e9d3; box-shadow: 0 6px 22px rgba(60, 75, 30, 0.08); }
+.podcast-page .stage-lang { background: #eef3e1; color: #33392a; }
+.podcast-page .stage-episode { color: #7a7e70; }
+.podcast-page .stage-placeholder { color: #6e7264; }
+.podcast-page .sub-block.is-focus .sub-current, .podcast-page .sub-block.is-focus .sub-prev,
+.podcast-page .sub-block.is-equal .sub-current, .podcast-page .sub-block.is-equal .sub-prev { color: var(--ink); }
+.podcast-page .sub-block .sub-current, .podcast-page .sub-block .sub-prev { color: #3a3d33; }
+.podcast-page .sub-reading, .podcast-page .cue-reading { color: #4a3fb3; }
+.podcast-page .stage-status { color: var(--ink-soft); }
+.podcast-page .stage-speed { color: #5a6b3a; }
+.podcast-page .status-dot.is-working { background: #7aa631; }
+.podcast-page .status-dot.is-ready { background: #4f8f3a; }
+.podcast-page .status-dot.is-problem { background: #d08410; animation: none; }
+.podcast-page .progress-track { background: #e8eedb; }
+.podcast-page .progress-fill { background: linear-gradient(90deg, #8db04c, #5f8a22); }
+
+/* Phone: the script view sits on the same paper */
+.podcast-page .cue-row.is-active { background: #e9f0d8; border-color: #c4d39f; }
+.podcast-page .script-scroll { background: transparent; }
+
+/* Player bar: the same sage as the header, white buttons, olive play button */
+.dock { background: var(--frame); border-top: 1px solid var(--frame-line); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.dock-time { color: var(--ink-soft); }
+.dock-btn, .dock-small { background: #f8faf2; color: #33392a; box-shadow: 0 1px 2px rgba(60, 75, 30, 0.12); }
+.dock-small { color: #33392a; }
+.dock-btn:hover, .dock-small:hover { background: #ffffff; color: var(--accent); }
+.dock-btn:active, .dock-small:active { background: #eef3e1; }
+.dock-btn[aria-pressed="true"], .dock-small[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.dock-play { background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 14px rgba(79, 111, 23, 0.28); }
+.dock-play:hover { background: var(--accent-hover); }
+.dock-progress { -webkit-appearance: none; appearance: none; background: transparent; }
+.dock-progress::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--accent) var(--played, 0%), #c9d3b3 var(--played, 0%)); }
+.dock-progress::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 999px; background: #ffffff; border: 2px solid var(--accent); }
+.dock-progress::-moz-range-track { height: 6px; border-radius: 999px; background: #c9d3b3; }
+.dock-progress::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
+.dock-progress::-moz-range-thumb { width: 14px; height: 14px; border-radius: 999px; background: #ffffff; border: 2px solid var(--accent); }
+.dock button:focus-visible, .dock input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* What each button does, shown above it on hover (computers only) */
 .dock [data-tip] { position: relative; }
@@ -419,8 +477,8 @@ body.podcast-page, body.podcast-page.bg-surface { background: linear-gradient(16
         position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translate(-50%, 4px);
         white-space: nowrap; pointer-events: none; opacity: 0;
         padding: 0.35rem 0.6rem; border-radius: 0.5rem;
-        background: #f4ffd9; color: #16171b; font: 600 12px/1.2 "Space Grotesk", sans-serif;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        background: var(--ink); color: #f6f8ee; font: 600 12px/1.2 "Space Grotesk", sans-serif;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
         transition: opacity 0.15s, transform 0.15s;
     }
     .dock [data-tip]:hover::after { opacity: 1; transform: translate(-50%, 0); }
@@ -430,39 +488,11 @@ body.podcast-page, body.podcast-page.bg-surface { background: linear-gradient(16
     .dock-controls > [data-tip]:last-child:hover::after { transform: translate(0, 0); }
 }
 
-/* ---- Colour review (one palette: ink, lime, and one indigo for pronunciation) ----
-   Lime is the only accent for actions; indigo is kept for the Jyutping/pinyin line
-   alone, so it reads as "how to say it" rather than as a button colour */
-.podcast-page { --ink: #16171b; --lime: #b8ec3c; --lime-soft: #eef9cf; --olive: #4d6a0a; }
-/* Calmer backdrop: one soft lime, so the white stage stays the brightest thing */
-body.podcast-page, body.podcast-page.bg-surface { background: #e9f6c4; }
-.podcast-page header { background: rgba(250, 253, 241, 0.92) !important; border-color: #d7e8a8 !important; }
-/* Header: current page and the Episode button in ink with lime, like the player */
-.podcast-page nav { background: #dfeeb6 !important; }
-.podcast-page nav a[aria-current="page"] { background: var(--ink) !important; color: var(--lime) !important; }
-.podcast-page nav a:not([aria-current]) { color: #3d4a1a !important; }
-.podcast-page .new-btn { background: var(--ink); color: #f4ffd9; }
-.podcast-page .new-btn:hover { background: #2a2c33; color: var(--lime); }
-.podcast-page header .text-primary { color: var(--olive); }
-/* Stage card: a quiet lime edge instead of a grey one */
-.podcast-page .stage { border-color: #cfe39a; box-shadow: 0 8px 28px rgba(60, 90, 0, 0.10); }
-.podcast-page .stage-lang { background: var(--lime-soft); color: #2d3a0c; }
-/* Readable placeholder (was too faint on white) */
-.podcast-page .stage-placeholder { color: #6b6f60; }
-/* Status: olive for progress, amber for problems; the bar fills in lime */
-.podcast-page .stage-speed { color: var(--olive); }
-.podcast-page .status-dot.is-working { background: #7bb31a; }
-.podcast-page .status-dot.is-problem { background: #e08a00; animation: none; }
-.podcast-page .progress-track { background: #ecf3d6; }
-.podcast-page .progress-fill { background: linear-gradient(90deg, #8fcf1f, var(--lime)); }
-/* Pronunciation: a deeper indigo so it passes contrast on white */
-.podcast-page .sub-reading, .podcast-page .cue-reading { color: #4b33c9; }
-/* Player bar: the position slider gets a dark track that fits the bar */
-.dock-progress { -webkit-appearance: none; appearance: none; background: transparent; }
-.dock-progress::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--lime) var(--played, 0%), #3a3d46 var(--played, 0%)); }
-.dock-progress::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 999px; background: #f4ffd9; border: 2px solid var(--lime); }
-.dock-progress::-moz-range-track { height: 6px; border-radius: 999px; background: #3a3d46; }
-.dock-progress::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--lime); }
-.dock-progress::-moz-range-thumb { width: 14px; height: 14px; border-radius: 999px; background: #f4ffd9; border: 2px solid var(--lime); }
-/* Keyboard focus is visible on the dark bar */
-.dock button:focus-visible, .dock input:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+/* The olive accent everywhere a purple one used to be (the pronunciation line keeps its indigo) */
+.podcast-page .text-primary { color: var(--accent); }
+.podcast-page .bg-primary-container, .podcast-page .chip-primary { background: var(--accent); color: var(--on-accent); }
+.podcast-page .field:focus { border-color: var(--accent); }
+.podcast-page .icon-btn[aria-pressed="true"], .podcast-page .toggle-chip[aria-pressed="true"] { background: #e3ecce; color: #3b5410; }
+.podcast-page .cue-row.is-active .cue-time { color: var(--accent); }
+/* The study area runs right down behind the player bar, so no white strip shows between them */
+body.podcast-page .study-main { bottom: 0; padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom) + 0.75rem); }
