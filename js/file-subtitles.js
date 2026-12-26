@@ -426,6 +426,12 @@ export class FileSubtitlePipeline {
                     return null;
                 }
                 // A per-minute limit: wait as long as asked and keep going, without counting it as a failure
+                if ([500, 502, 503, 504].includes(err.status) && service === 'Gemini' && rateWaits < 15) {
+                    rateWaits++;
+                    attempt--;
+                    await this.countdown(Math.min(15 * rateWaits, 60), 'Gemini is busy right now. Trying again');
+                    continue;
+                }
                 if (err.status === 429 && service === 'Gemini' && rateWaits < 15) {
                     rateWaits++;
                     attempt--;

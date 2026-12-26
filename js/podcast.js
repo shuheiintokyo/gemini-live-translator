@@ -293,7 +293,8 @@ function selectEpisode(episode) {
 function setStatus(text) {
     $('sub-status').textContent = text;
     const working = /…|Getting|Reading|listening|Transcribing|Translating|ready as soon|starts as soon/i.test(text);
-    $('status-dot').className = `status-dot ${working ? 'is-working' : state.cues.length ? 'is-ready' : ''}`;
+    const problem = /failed|limit|refused|busy|error|needed|without subtitles/i.test(text);
+    $('status-dot').className = `status-dot ${problem ? 'is-problem' : working ? 'is-working' : state.cues.length ? 'is-ready' : ''}`;
 }
 
 function formatTime(seconds) {
@@ -968,6 +969,8 @@ function updateDock() {
     }
     $('dock-time').textContent = formatTime(study.dragging ? Number($('dock-progress').value) : audioEl.currentTime || 0);
     $('dock-duration').textContent = formatTime(duration);
+    const shown = study.dragging ? Number($('dock-progress').value) : audioEl.currentTime || 0;
+    $('dock-progress').style.setProperty('--played', `${duration ? (shown / duration) * 100 : 0}%`);
     // Playing, or waiting for subtitles before playing: the button offers Pause either way
     const waiting = state.isBuffering && audioEl.paused;
     const playing = !audioEl.paused || waiting;

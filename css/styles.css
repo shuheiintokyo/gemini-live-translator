@@ -429,3 +429,40 @@ body.podcast-page, body.podcast-page.bg-surface { background: linear-gradient(16
     .dock-controls > [data-tip]:last-child::after { left: auto; right: 0; transform: translate(0, 4px); }
     .dock-controls > [data-tip]:last-child:hover::after { transform: translate(0, 0); }
 }
+
+/* ---- Colour review (one palette: ink, lime, and one indigo for pronunciation) ----
+   Lime is the only accent for actions; indigo is kept for the Jyutping/pinyin line
+   alone, so it reads as "how to say it" rather than as a button colour */
+.podcast-page { --ink: #16171b; --lime: #b8ec3c; --lime-soft: #eef9cf; --olive: #4d6a0a; }
+/* Calmer backdrop: one soft lime, so the white stage stays the brightest thing */
+body.podcast-page, body.podcast-page.bg-surface { background: #e9f6c4; }
+.podcast-page header { background: rgba(250, 253, 241, 0.92) !important; border-color: #d7e8a8 !important; }
+/* Header: current page and the Episode button in ink with lime, like the player */
+.podcast-page nav { background: #dfeeb6 !important; }
+.podcast-page nav a[aria-current="page"] { background: var(--ink) !important; color: var(--lime) !important; }
+.podcast-page nav a:not([aria-current]) { color: #3d4a1a !important; }
+.podcast-page .new-btn { background: var(--ink); color: #f4ffd9; }
+.podcast-page .new-btn:hover { background: #2a2c33; color: var(--lime); }
+.podcast-page header .text-primary { color: var(--olive); }
+/* Stage card: a quiet lime edge instead of a grey one */
+.podcast-page .stage { border-color: #cfe39a; box-shadow: 0 8px 28px rgba(60, 90, 0, 0.10); }
+.podcast-page .stage-lang { background: var(--lime-soft); color: #2d3a0c; }
+/* Readable placeholder (was too faint on white) */
+.podcast-page .stage-placeholder { color: #6b6f60; }
+/* Status: olive for progress, amber for problems; the bar fills in lime */
+.podcast-page .stage-speed { color: var(--olive); }
+.podcast-page .status-dot.is-working { background: #7bb31a; }
+.podcast-page .status-dot.is-problem { background: #e08a00; animation: none; }
+.podcast-page .progress-track { background: #ecf3d6; }
+.podcast-page .progress-fill { background: linear-gradient(90deg, #8fcf1f, var(--lime)); }
+/* Pronunciation: a deeper indigo so it passes contrast on white */
+.podcast-page .sub-reading, .podcast-page .cue-reading { color: #4b33c9; }
+/* Player bar: the position slider gets a dark track that fits the bar */
+.dock-progress { -webkit-appearance: none; appearance: none; background: transparent; }
+.dock-progress::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--lime) var(--played, 0%), #3a3d46 var(--played, 0%)); }
+.dock-progress::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 999px; background: #f4ffd9; border: 2px solid var(--lime); }
+.dock-progress::-moz-range-track { height: 6px; border-radius: 999px; background: #3a3d46; }
+.dock-progress::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--lime); }
+.dock-progress::-moz-range-thumb { width: 14px; height: 14px; border-radius: 999px; background: #f4ffd9; border: 2px solid var(--lime); }
+/* Keyboard focus is visible on the dark bar */
+.dock button:focus-visible, .dock input:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
