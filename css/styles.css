@@ -113,7 +113,7 @@ body.panel-open .side-panel { transform: none; }
     opacity: 0; pointer-events: none; transition: opacity 0.28s;
 }
 body.panel-open .panel-backdrop { opacity: 1; pointer-events: auto; }
-.desktop-only { display: none; }
+.desktop-only, .icon-btn.desktop-only { display: none; }
 .icon-btn[aria-pressed="true"] { background: rgba(160, 120, 255, 0.25); color: #e9ddff; }
 
 .study-card {
@@ -250,7 +250,7 @@ body.no-reading .sub-reading, body.no-reading .cue-reading { display: none; }
 
 /* Computer: the subtitle screen takes the whole window; the script is optional */
 @media (min-width: 1024px) {
-    .desktop-only { display: grid; }
+    .desktop-only, .icon-btn.desktop-only { display: grid; }
     .script-section { display: none; }
     body.show-script .script-section { display: flex; }
     body.show-script .study-layout { flex-direction: row; }
