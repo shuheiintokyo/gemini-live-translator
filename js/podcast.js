@@ -458,7 +458,9 @@ async function beginPrepared(forget) {
     clearTranscript();
     if (!state.episodeFile) return;
     if (!state.apiKey) {
-        setStatus('Add your Gemini key under "API keys" to prepare subtitles. A Groq key is optional: it makes the timing more exact.');
+        setStatus('Add your Gemini key in Settings → API keys to get subtitles.');
+        $('stage-placeholder').textContent = 'Add your Gemini key in Settings to get subtitles.';
+        $('settings-panel').open = true;
         $('api-keys').open = true;
         return;
     }
@@ -1101,7 +1103,8 @@ document.addEventListener('DOMContentLoaded', () => {
             // Without both keys nothing can be prepared, so the episode just plays and says why
             if (!state.apiKey) {
                 state.isBuffering = false;
-                setStatus('Playing without subtitles: add your Gemini key under "API keys" and tap Save keys.');
+                setStatus('Playing without subtitles: add your Gemini key in Settings → API keys.');
+                $('settings-panel').open = true;
                 $('api-keys').open = true;
                 return;
             }
