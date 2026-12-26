@@ -42,23 +42,62 @@ async function downloadDirect(url, onProgress) {
     return new Blob(chunks, { type: response.headers.get('content-type') || 'audio/mpeg' });
 }
 
-async function downloadInPieces(url, onProgress) {
-    const parts = [];
-    let start = 0;
-    let total = Infinity;
-    let type = 'audio/mpeg';
-    while (start < total) {
+async function fetchPiece(url, start) {
+    for (let attempt = 0; attempt < 3; attempt++) {
         const response = await fetch(`${API}?audio=${encodeURIComponent(url)}&start=${start}&end=${start + PIECE_BYTES - 1}`);
-        if (!response.ok) await readJson(response);
-        const piece = await response.arrayBuffer();
-        total = Number(response.headers.get('X-Total-Bytes')) || (piece.byteLength < PIECE_BYTES ? start + piece.byteLength : Infinity);
-        type = response.headers.get('content-type') || type;
-        if (!piece.byteLength) break;
-        parts.push(piece);
-        start += piece.byteLength;
-        onProgress(start, Number.isFinite(total) ? total : 0);
+        if (response.ok) {
+            return {
+                data: await response.arrayBuffer(),
+                total: Number(response.headers.get('X-Total-Bytes')) || 0,
+                type: response.headers.get('content-type') || 'audio/mpeg'
+            };
+        }
+        if (attempt === 2) await readJson(response);
+        await new Promise(resolve => setTimeout(resolve, 800 * (attempt + 1)));
     }
-    return new Blob(parts, { type });
+}
+
+// The first piece tells the file's size; the rest come four at a time, which is much
+// quicker than one after another
+const PARALLEL_PIECES = 4;
+
+async function downloadInPieces(url, onProgress) {
+    const first = await fetchPiece(url, 0);
+    const total = first.total || (first.data.byteLength < PIECE_BYTES ? first.data.byteLength : 0);
+    if (!total) return downloadOneByOne(url, first, onProgress);
+
+    const starts = [];
+    for (let start = first.data.byteLength; start < total; start += PIECE_BYTES) starts.push(start);
+    const parts = new Array(starts.length);
+    let received = first.data.byteLength;
+    onProgress(received, total);
+    let next = 0;
+    const worker = async () => {
+        while (next < starts.length) {
+            const index = next++;
+            const piece = await fetchPiece(url, starts[index]);
+            parts[index] = piece.data;
+            received += piece.data.byteLength;
+            onProgress(received, total);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(PARALLEL_PIECES, starts.length) }, worker));
+    return new Blob([first.data, ...parts], { type: first.type });
+}
+
+// A host that doesn't say the file's size is read piece by piece until it ends
+async function downloadOneByOne(url, first, onProgress) {
+    const parts = [first.data];
+    let start = first.data.byteLength;
+    while (first.data.byteLength && start % PIECE_BYTES === 0) {
+        const piece = await fetchPiece(url, start);
+        if (!piece.data.byteLength) break;
+        parts.push(piece.data);
+        start += piece.data.byteLength;
+        onProgress(start, 0);
+        if (piece.data.byteLength < PIECE_BYTES) break;
+    }
+    return new Blob(parts, { type: first.type });
 }
 
 // The date is the file's time, so the same episode keeps its saved subtitles next time
