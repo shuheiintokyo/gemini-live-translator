@@ -559,8 +559,33 @@ function cueIndexAt(seconds) {
 }
 
 // Only changes text that differs, so a line already on screen is never redrawn
+// On a computer, long lines shrink to fit the subtitle screen instead of overlapping
+let fitPending = false;
+function fitStage() {
+    fitPending = false;
+    const box = document.querySelector('.stage-lines');
+    if (!box || window.matchMedia('(max-width: 1023px)').matches) return;
+    let fit = 1;
+    box.style.setProperty('--fit', '1');
+    box.classList.remove('no-prev');
+    if (box.scrollHeight <= box.clientHeight + 2) return;
+    box.classList.add('no-prev');
+    while (box.scrollHeight > box.clientHeight + 2 && fit > 0.4) {
+        fit = Math.round((fit - 0.06) * 100) / 100;
+        box.style.setProperty('--fit', String(fit));
+    }
+}
+
+function scheduleFit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(fitStage);
+}
+
 function setText(element, text) {
-    if (element.textContent !== text) element.textContent = text;
+    if (element.textContent === text) return;
+    element.textContent = text;
+    if (element.closest('.stage-lines')) scheduleFit();
 }
 
 function renderPreparedAt(seconds, force = false) {
@@ -773,7 +798,6 @@ const study = {
     lastIndex: null,
     lastUserScroll: 0,
     dragging: false,
-    showScript: localStorage.getItem('podcast_show_script') === 'on',
     reading: localStorage.getItem('podcast_reading') !== 'off'
 };
 
@@ -928,10 +952,12 @@ function updateDock() {
     }
     $('dock-time').textContent = formatTime(study.dragging ? Number($('dock-progress').value) : audioEl.currentTime || 0);
     $('dock-duration').textContent = formatTime(duration);
+    // Playing, or waiting for subtitles before playing: the button offers Pause either way
     const waiting = state.isBuffering && audioEl.paused;
+    const playing = !audioEl.paused || waiting;
     $('dock-play').classList.toggle('is-waiting', waiting);
-    $('dock-play-icon').textContent = waiting ? 'hourglass_top' : audioEl.paused ? 'play_arrow' : 'pause';
-    $('dock-play').setAttribute('aria-label', audioEl.paused ? 'Play' : 'Pause');
+    $('dock-play-icon').textContent = playing ? 'pause' : 'play_arrow';
+    $('dock-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
 
     const preparer = state.preparer;
     const bar = $('prepare-progress-bar');
@@ -956,6 +982,7 @@ function setMediaSession(episode) {
 function updateSettingsSummary() {
     const keys = state.apiKey ? (state.groqKey ? 'Gemini + Groq' : 'Gemini') : 'no key';
     $('settings-summary').textContent = `${state.targetLang.flag} ${state.targetLang.name} · ${state.mode === 'prepared' ? 'Prepared' : 'Live'} · ${keys}`;
+    $('stage-lang').textContent = `${state.targetLang.flag} ${state.targetLang.name.replace(/\s*\(.*\)/, '')}`;
     $('keys-badge').innerHTML = state.apiKey
         ? '<span class="text-[#7ee2a8]">Saved</span>'
         : '<span class="text-error">Needed</span>';
@@ -967,7 +994,8 @@ function setupStudy() {
     updateSavedCount();
     updateSettingsSummary();
     $('dock-play').addEventListener('click', () => {
-        if (audioEl.paused) {
+        // While waiting for subtitles the episode counts as playing, so this button pauses it
+        if (audioEl.paused && !state.isBuffering) {
             if (!audioEl.src) {
                 $('episode-picker').open = true;
                 openPanel();
@@ -979,8 +1007,12 @@ function setupStudy() {
             state.isBuffering = false;
             clearInterval(state.bufferTimer);
             audioEl.pause();
+            setStatus('Paused. Press play to continue.');
         }
+        updateDock();
     });
+    // A clicked button lets go of the keyboard, so Space can't press it a second time
+    document.addEventListener('click', (event) => event.target.closest('button')?.blur());
     $('dock-prev').addEventListener('click', previousLine);
     $('dock-next').addEventListener('click', nextLine);
     $('dock-repeat').addEventListener('click', replayLine);
@@ -1029,21 +1061,13 @@ function setupStudy() {
     $('open-settings').addEventListener('click', () => (document.body.classList.contains('panel-open') ? closePanel() : openPanel()));
     $('close-panel').addEventListener('click', closePanel);
     $('panel-backdrop').addEventListener('click', closePanel);
-    $('stage-episode').addEventListener('click', () => { $('episode-picker').open = true; openPanel(); });
-    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePanel(); });
-
-    // On a computer the script is optional; the subtitle screen takes the whole window
-    const applyScript = () => {
-        document.body.classList.toggle('show-script', study.showScript);
-        $('toggle-script').setAttribute('aria-pressed', String(study.showScript));
-    };
-    $('toggle-script').addEventListener('click', () => {
-        study.showScript = !study.showScript;
-        localStorage.setItem('podcast_show_script', study.showScript ? 'on' : 'off');
-        applyScript();
-        followRow(state.highlightedRow);
+    $('stage-episode').addEventListener('click', openPanel);
+    $('stage-lang').addEventListener('click', () => {
+        openPanel();
+        $('target-lang-select').focus();
     });
-    applyScript();
+    window.addEventListener('resize', scheduleFit);
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePanel(); });
 
     // Pronunciation above lines in languages not written in Latin letters
     const applyReading = () => {

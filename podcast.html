@@ -32,11 +32,8 @@
                     <a class="px-3 py-1.5 rounded-full text-label-md text-on-surface-variant hover:text-on-surface" href="index.html">Live</a>
                     <a class="px-3 py-1.5 rounded-full text-label-md bg-primary-container text-on-primary-container font-bold" href="podcast.html" aria-current="page">Podcast</a>
                 </nav>
-                <button id="toggle-script" type="button" class="icon-btn desktop-only" aria-pressed="false" aria-label="Show the script" title="Show the script">
-                    <span class="material-symbols-outlined">subject</span>
-                </button>
-                <button id="open-settings" type="button" class="icon-btn" aria-label="Episodes and settings" title="Episodes and settings">
-                    <span class="material-symbols-outlined">tune</span>
+                <button id="open-settings" type="button" class="new-btn" aria-label="Open an episode and settings" title="Open an episode and settings">
+                    <span class="material-symbols-outlined text-[20px]">add_link</span><span class="hidden sm:inline">Episode</span>
                 </button>
             </div>
         </div>
@@ -46,7 +43,7 @@
     <div id="panel-backdrop" class="panel-backdrop"></div>
     <aside id="side-panel" class="side-panel" aria-label="Episodes and settings">
             <div class="flex items-center justify-between pb-space-xs">
-                <span class="font-headline-sm text-body-md font-semibold">Episodes &amp; settings</span>
+                <span class="font-headline-sm text-body-md font-semibold">Open an episode</span>
                 <button id="close-panel" type="button" class="icon-btn" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
             </div>
 
@@ -62,15 +59,11 @@
                         </div>
                     </div>
 
-                    <details id="episode-picker" class="fold" open>
-                        <summary class="fold-summary">
-                            <span class="material-symbols-outlined text-[18px]">add_link</span>
-                            <span>Open an episode</span>
-                        </summary>
-                        <div class="flex flex-col gap-space-sm pt-space-sm">
+                    <div id="episode-picker" class="pt-space-sm">
+                        <div class="flex flex-col gap-space-sm">
                             <!-- iPhone: the Podcasts app's downloads can't be opened here, so its share link is used -->
                             <form id="link-form" class="flex flex-col gap-space-xs">
-                                <label for="link-input" class="field-label">Podcast link</label>
+                                <label for="link-input" class="field-label">1 · Paste the podcast link</label>
                                 <div class="flex gap-space-xs">
                                     <input id="link-input" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link from Podcasts" class="field flex-1 min-w-0" />
                                     <button id="link-paste-btn" type="button" class="chip-btn">Paste</button>
@@ -81,6 +74,10 @@
                                 <div id="link-progress" class="progress-track hidden"><div id="link-progress-bar" class="progress-fill"></div></div>
                                 <div id="link-results" class="flex flex-col gap-space-xs max-h-[40vh] overflow-y-auto"></div>
                             </form>
+                            <label class="flex flex-col gap-1">
+                                <span class="field-label">2 · Translate the script into</span>
+                                <select id="target-lang-select" class="field"></select>
+                            </label>
                             <div id="file-buttons" class="grid grid-cols-2 gap-space-xs">
                                 <label id="folder-button" class="chip-btn justify-center">
                                     <span class="material-symbols-outlined text-[18px]">folder_open</span>Podcasts folder
@@ -122,7 +119,7 @@
                             <p id="episode-empty" class="text-body-sm text-on-surface-variant">No episodes opened yet.</p>
                             <div id="episode-list" class="flex flex-col gap-space-xs max-h-[40vh] overflow-y-auto"></div>
                         </div>
-                    </details>
+                    </div>
                 </section>
 
                 <!-- Settings -->
@@ -134,10 +131,6 @@
                             <span id="settings-summary" class="ml-auto text-[11px] text-on-surface-variant normal-case tracking-normal truncate"></span>
                         </summary>
                         <div class="flex flex-col gap-space-sm pt-space-sm">
-                            <label class="flex flex-col gap-1">
-                                <span class="field-label">Translate into</span>
-                                <select id="target-lang-select" class="field"></select>
-                            </label>
 
                             <div class="flex flex-col gap-1">
                                 <span class="field-label">Subtitle mode</span>
@@ -203,10 +196,13 @@
 
                 <!-- Now: the current sentence in both languages -->
                 <div class="stage">
-                    <button id="stage-episode" type="button" class="stage-episode">
-                        <span class="material-symbols-outlined text-[16px]">podcasts</span>
-                        <span id="stage-episode-title" class="truncate">Open an episode</span>
-                    </button>
+                    <div class="stage-top">
+                        <button id="stage-episode" type="button" class="stage-episode">
+                            <span class="material-symbols-outlined text-[16px]">podcasts</span>
+                            <span id="stage-episode-title" class="truncate">Open an episode</span>
+                        </button>
+                        <button id="stage-lang" type="button" class="stage-lang" title="Change the translation language"></button>
+                    </div>
                     <div class="stage-lines">
                         <div id="sub-original-block" class="sub-block flex flex-col gap-0.5">
                             <p id="sub-original-prev" class="sub-prev"></p>
