@@ -132,6 +132,16 @@
                         </summary>
                         <div class="flex flex-col gap-space-sm pt-space-sm">
 
+                            <label class="flex flex-col gap-1">
+                                <span class="field-label">Language spoken in the episode</span>
+                                <select id="spoken-lang-select" class="field">
+                                    <option value="auto">Detect automatically</option>
+                                    <option value="Cantonese">Cantonese · 粵語 (written Cantonese + Jyutping)</option>
+                                    <option value="Mandarin">Mandarin · 普通话 (pinyin)</option>
+                                </select>
+                                <span class="text-[11px] text-on-surface-variant leading-snug">Episodes with 粤语 / 粵語 in their title are treated as Cantonese automatically.</span>
+                            </label>
+
                             <div class="flex flex-col gap-1">
                                 <span class="field-label">Subtitle mode</span>
                                 <div class="seg grid-cols-2" role="radiogroup" aria-label="Subtitle mode">

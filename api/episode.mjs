@@ -128,6 +128,59 @@ async function resolveApple(url) {
     return { show: show.collectionName || show.trackName || '', episodes: picked ? [picked] : episodes.slice(0, MAX_LISTED) };
 }
 
+// Web pages of podcast apps such as 小宇宙 (xiaoyuzhoufm.com) carry the episode data in the
+// page itself: the page's JSON is searched for anything with an audio link and a title
+function findEpisodesInJson(node, found = [], depth = 0) {
+    if (!node || typeof node !== 'object' || depth > 12 || found.length >= MAX_LISTED) return found;
+    if (Array.isArray(node)) {
+        node.forEach(item => findEpisodesInJson(item, found, depth + 1));
+        return found;
+    }
+    const audio = node.enclosure?.url || node.mediaUrl || node.audioUrl || node.audio_url
+        || (typeof node.contentUrl === 'string' && /\.(m4a|mp3|aac)/i.test(node.contentUrl) ? node.contentUrl : '');
+    if (audio && typeof audio === 'string' && node.title) {
+        if (!found.some(e => e.audioUrl === audio)) {
+            const date = node.pubDate || node.datePublished || node.createdAt || '';
+            found.push({
+                title: String(node.title),
+                audioUrl: audio,
+                date: date && !Number.isNaN(Date.parse(date)) ? new Date(date).toISOString() : '',
+                seconds: Number(node.duration) || 0,
+                show: node.podcast?.title || node.partOfSeries?.name || ''
+            });
+        }
+    }
+    Object.values(node).forEach(value => findEpisodesInJson(value, found, depth + 1));
+    return found;
+}
+
+function readWebPage(html, url) {
+    const blocks = [...html.matchAll(/<script[^>]*(?:__NEXT_DATA__|application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/gi)];
+    let episodes = [];
+    for (const [, text] of blocks) {
+        try {
+            episodes = findEpisodesInJson(JSON.parse(text), episodes);
+        } catch { /* not JSON */ }
+    }
+    const meta = name => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${name}["'][^>]+content=["']([^"']+)["']`, 'i'))?.[1];
+    const pageTitle = decodeXml(meta('og:title') || tag(html, 'title'));
+    // An episode page: the episode itself first
+    const ogAudio = meta('og:audio') || meta('og:audio:url');
+    if (ogAudio && !episodes.some(e => e.audioUrl === decodeXml(ogAudio))) {
+        episodes.unshift({ title: pageTitle, audioUrl: decodeXml(ogAudio), date: '', seconds: 0, show: '' });
+    }
+    if (!episodes.length) {
+        const loose = html.match(/https?:\/\/[^"'\s<>]+?\.(?:m4a|mp3|aac)(?:\?[^"'\s<>]*)?/i);
+        if (loose) episodes.push({ title: pageTitle, audioUrl: loose[0].replace(/\\u002F/g, '/'), date: '', seconds: 0, show: '' });
+    }
+    if (/\/episode\//.test(url.pathname) && episodes.length) {
+        const own = episodes.find(e => pageTitle.includes(e.title) || e.title.includes(pageTitle.split(/[-|｜]/)[0].trim())) || episodes[0];
+        episodes = [own];
+    }
+    const show = episodes.find(e => e.show)?.show || pageTitle;
+    return { show, episodes: episodes.map(({ show: _, ...e }) => e) };
+}
+
 async function resolveLink(url) {
     if (url.hostname.endsWith('podcasts.apple.com') || url.hostname.endsWith('itunes.apple.com')) return resolveApple(url);
     // Otherwise it should be the show's RSS feed, or the audio file itself
@@ -139,8 +192,15 @@ async function resolveLink(url) {
         return { show: url.hostname, episodes: [{ title: name, audioUrl: url.href, date: '', seconds: 0 }] };
     }
     response.body?.cancel();
-    const feed = await readFeed(url);
-    return { ...feed, episodes: feed.episodes.slice(0, MAX_LISTED) };
+    const page = await (await get(url)).text();
+    // An RSS feed, or else a podcast app's web page
+    if (/<rss[\s>]|<feed[\s>]|<channel[\s>]/i.test(page.slice(0, 2000))) {
+        const feed = await readFeed(url);
+        return { ...feed, episodes: feed.episodes.slice(0, MAX_LISTED) };
+    }
+    const found = readWebPage(page, url);
+    if (!found.episodes.length) throw new Error("No episode audio was found on that page. Try the show's Apple Podcasts link instead.");
+    return found;
 }
 
 // -----------------------------------------------------------------------------

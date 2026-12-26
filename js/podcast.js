@@ -470,7 +470,8 @@ async function beginPrepared(forget) {
 
     // Anything prepared before for this episode and language is reused, not requested again
     // Lines made with other models are kept separately, so switching never mixes them
-    const cacheKey = subtitleCacheKey(state.episodeFile, state.targetLang, state.groqKey ? `whisper:${state.whisperModel}:${state.translationModel}` : `gemini-listen:${state.translationModel}`);
+    const spoken = spokenLanguage();
+    const cacheKey = subtitleCacheKey(state.episodeFile, state.targetLang, (state.groqKey && spoken !== 'Cantonese' ? `whisper:${state.whisperModel}:${state.translationModel}` : `gemini-listen:${state.translationModel}`) + (spoken ? `:${spoken}` : ''));
     const startedFor = state.episodeFile;
     if (forget) await deleteSavedSubtitles(cacheKey);
     const saved = forget ? null : await loadSavedSubtitles(cacheKey);
@@ -490,6 +491,7 @@ async function beginPrepared(forget) {
         onTiming: (text) => { if (state.preparer === preparer) $('processing-time').textContent = text; },
         loadSamples: getEpisodeSamples,
         targetLang: state.targetLang,
+        spokenLanguage: spoken,
         savedRanges: saved?.ranges || [],
         getPlayhead: () => audioEl.currentTime,
         onCues: (cues) => {
@@ -801,6 +803,16 @@ const study = {
     reading: localStorage.getItem('podcast_reading') !== 'off'
 };
 
+// The language spoken in the episode: chosen in Settings, or Cantonese when the episode's
+// title says so (粤语, 粵語, 廣東話). Empty means Gemini or Whisper work it out
+function spokenLanguage() {
+    const choice = localStorage.getItem('podcast_spoken') || 'auto';
+    if (choice !== 'auto') return choice;
+    const current = state.episodes.find(e => e.file === state.episodeFile);
+    const words = `${current?.title || ''} ${current?.show || ''}`;
+    return /粤语|粵語|廣東話|广东话|广府话|cantonese/i.test(words) ? 'Cantonese' : '';
+}
+
 function openPanel() {
     document.body.classList.add('panel-open');
 }
@@ -1069,6 +1081,14 @@ function setupStudy() {
     });
     window.addEventListener('resize', scheduleFit);
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePanel(); });
+
+    const spokenSelect = $('spoken-lang-select');
+    spokenSelect.value = localStorage.getItem('podcast_spoken') || 'auto';
+    spokenSelect.addEventListener('change', () => {
+        localStorage.setItem('podcast_spoken', spokenSelect.value);
+        // The episode is prepared again in the chosen language
+        if (state.episodeFile && state.mode === 'prepared') startPrepared();
+    });
 
     // Pronunciation above lines in languages not written in Latin letters
     const applyReading = () => {

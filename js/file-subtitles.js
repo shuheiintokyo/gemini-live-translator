@@ -100,7 +100,7 @@ function buildTranslationPrompt(lines, targetLanguage, sourceLanguage) {
 They are consecutive lines from one podcast, so use the surrounding lines for context.
 Translate each line on its own, keeping its meaning and a natural subtitle style. Keep names, numbers and amounts exact.
 If a line is already in ${targetLanguage}, repeat it unchanged.
-If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
+If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Mandarin, Jyutping with tone numbers for Cantonese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
 Speed matters more than polish: keep it quick and simple.
 Return only JSON in this shape: {"translations": [{"id": <the line's id>, "text": "<translation>", "reading": "<pronunciation of the original line, only when asked for above>"}]}, one entry per line, in the same order.
 
@@ -155,16 +155,23 @@ function wavToBase64(wavBuffer) {
     });
 }
 
-function buildListenPrompt(seconds, targetLanguage) {
-    return `This is a ${Math.round(seconds)}-second clip from a podcast.
+// Cantonese is written as it is spoken (嘅、咗、唔、係、佢…), not turned into Mandarin
+function spokenHint(spokenLanguage) {
+    if (spokenLanguage === 'Cantonese') return '\nThe speech is in Cantonese. Write it as spoken Cantonese in traditional Chinese characters, keeping Cantonese words such as 嘅、咗、唔、係、佢、喺、啲, and do not turn it into Mandarin. Its reading is Jyutping with tone numbers.';
+    if (spokenLanguage) return `\nThe speech is in ${spokenLanguage}.`;
+    return '';
+}
+
+function buildListenPrompt(seconds, targetLanguage, spokenLanguage) {
+    return `This is a ${Math.round(seconds)}-second clip from a podcast.${spokenHint(spokenLanguage)}
 Write down everything that is said, in the language it is spoken, as subtitle lines of one sentence or a short phrase each (about two TV subtitle lines at most).
 For each line give its start and end time in seconds from the start of this clip, as numbers with one decimal place, and translate it into ${targetLanguage}. Keep names, numbers and amounts exact.
-If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
+If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Mandarin, Jyutping with tone numbers for Cantonese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
 If nobody speaks, return an empty list. Speed matters more than polish: keep it quick and simple.
 Return only JSON in this shape: {"language": "<language spoken, in English>", "lines": [{"start": 0.0, "end": 3.2, "text": "<what was said>", "translation": "<translation>", "reading": "<pronunciation of the original line, only when asked for above>"}]}`;
 }
 
-async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, modelChoice) {
+async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, modelChoice, spokenLanguage) {
     // Listening to audio is slow, so "automatic" tries the fastest model first here
     const models = modelChoice === AUTO_TRANSLATION
         ? [...TRANSLATION_MODELS].sort((a, b) => Number(b.label.includes('fastest')) - Number(a.label.includes('fastest')))
@@ -180,7 +187,7 @@ async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, mode
                 body: JSON.stringify({
                     contents: [{ role: 'user', parts: [
                         { inlineData: { mimeType: 'audio/wav', data: audio } },
-                        { text: buildListenPrompt(seconds, targetLanguage) }
+                        { text: buildListenPrompt(seconds, targetLanguage, spokenLanguage) }
                     ] }],
                     generationConfig: {
                         responseMimeType: 'application/json',
@@ -215,10 +222,12 @@ async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, mode
 
 export class FileSubtitlePipeline {
     // savedRanges are parts already done earlier (kept on this device), which are skipped
-    constructor({ groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, savedRanges = [] }) {
-        Object.assign(this, { groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError });
+    constructor({ groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, savedRanges = [], spokenLanguage = '' }) {
+        Object.assign(this, { groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, spokenLanguage });
+        if (spokenLanguage) this.sourceLanguage = spokenLanguage;
         this.ranges = savedRanges.map(range => [...range]);
-        this.useGroq = Boolean(this.groqKey);
+        // Whisper writes Cantonese as Mandarin, so Gemini listens to Cantonese episodes
+        this.useGroq = Boolean(this.groqKey) && spokenLanguage !== 'Cantonese';
         this.pending = [];
         this.stopped = false;
         this.duration = 0;
@@ -356,7 +365,7 @@ export class FileSubtitlePipeline {
         } else {
             this.onStatus(`Gemini is listening to ${formatDuration(start)}–${formatDuration(end)} and translating (${percent}% done)…`);
             const listenStarted = performance.now();
-            const heard = await this.callWithRetries('Gemini', () => listenWithGemini(this.geminiKey, wav, end - start, this.targetLang.name, this.translationModel));
+            const heard = await this.callWithRetries('Gemini', () => listenWithGemini(this.geminiKey, wav, end - start, this.targetLang.name, this.translationModel, this.spokenLanguage));
             if (!heard) return false;
             this.timing.transcribeMs += performance.now() - listenStarted;
             if (heard.language && !this.sourceLanguage) {
