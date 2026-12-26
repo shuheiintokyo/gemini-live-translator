@@ -872,10 +872,14 @@ function updateStudyButtons() {
 function followRow(row) {
     if (!row || !study.follow || Date.now() - study.lastUserScroll < 6000) return;
     const box = $('transcript-rows');
+    if (!box.clientHeight) return;
+    // On a phone the current line always sits in the middle, like a shadowing app
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+        box.scrollTo({ top: Math.max(0, row.offsetTop - (box.clientHeight - row.offsetHeight) / 2), behavior: 'smooth' });
+        return;
+    }
     const top = row.offsetTop;
-    const visibleTop = box.scrollTop + 8;
-    const visibleBottom = box.scrollTop + box.clientHeight - 8;
-    if (top >= visibleTop && top + row.offsetHeight <= visibleBottom) return;
+    if (top >= box.scrollTop + 8 && top + row.offsetHeight <= box.scrollTop + box.clientHeight - 8) return;
     box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: 'smooth' });
 }
 

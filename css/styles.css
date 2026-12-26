@@ -237,15 +237,21 @@ body.panel-open .panel-backdrop { opacity: 1; pointer-events: auto; }
 .cue-reading { display: block; font-size: 12px; line-height: 1.4; color: #a99cf0; margin-bottom: 0.1rem; }
 body.no-reading .sub-reading, body.no-reading .cue-reading { display: none; }
 
-/* Phone: the script is the main view; the subtitle box above stays small */
+/* Phone: the script is the whole view, like a shadowing app. The subtitle box shrinks to a
+   thin strip (episode, status, progress); the line being spoken sits in the middle of the
+   script, bright, with the lines around it dimmed */
 @media (max-width: 1023px) {
-    .sub-block .sub-prev { display: none; }
-    .sub-block.is-equal .sub-current, .sub-block.is-focus .sub-current { font-size: 16px; }
-    .stage-lines { gap: 0.35rem; }
-    .stage-speed { display: none; }
-    .cue-row.is-active .cue-original { font-size: 19px; font-weight: 600; color: #fff; }
-    .cue-row.is-active .cue-translation { font-size: 16px; color: #e9e4f5; }
-    .cue-row.is-active .cue-reading { font-size: 13px; }
+    .study-main { padding: 0.5rem 0.75rem 0; }
+    .study-layout { gap: 0.4rem; }
+    .stage { padding: 0.5rem 0.85rem 0.55rem; gap: 0.3rem; border-radius: 1rem; background: rgba(23, 27, 38, 0.85); box-shadow: none; }
+    .stage-lines, .stage-speed { display: none; }
+    .stage-status { font-size: 11px; height: 1.3em; }
+    .script-scroll { padding: 35% 0 45%; }
+    .cue-row { background: transparent; opacity: 0.5; transition: opacity 0.25s, background 0.25s; }
+    .cue-row.is-active { opacity: 1; background: rgba(160, 120, 255, 0.12); }
+    .cue-row.is-active .cue-original { font-size: 21px; font-weight: 600; color: #fff; }
+    .cue-row.is-active .cue-translation { font-size: 17px; color: #e9e4f5; }
+    .cue-row.is-active .cue-reading { font-size: 14px; }
 }
 
 /* Computer: the subtitle screen takes the whole window; the script is optional */
