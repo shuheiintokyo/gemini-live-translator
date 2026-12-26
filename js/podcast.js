@@ -877,6 +877,7 @@ function studyTick() {
     if (study.autoPause && study.lastIndex !== null && index === study.lastIndex + 1) {
         audioEl.pause();
         audioEl.currentTime = state.cues[index].start;
+        setStatus('Paused after the line (auto-pause is on). Press play for the next line, or tap the last button on the right to turn auto-pause off.');
     }
     study.lastIndex = index;
 }

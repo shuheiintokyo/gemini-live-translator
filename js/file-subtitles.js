@@ -100,9 +100,9 @@ function buildTranslationPrompt(lines, targetLanguage, sourceLanguage) {
 They are consecutive lines from one podcast, so use the surrounding lines for context.
 Translate each line on its own, keeping its meaning and a natural subtitle style. Keep names, numbers and amounts exact.
 If a line is already in ${targetLanguage}, repeat it unchanged.
-If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the line is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
+If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
 Speed matters more than polish: keep it quick and simple.
-Return only JSON in this shape: {"translations": [{"id": <the line's id>, "text": "<translation>", "reading": "<pronunciation, only when asked for above>"}]}, one entry per line, in the same order.
+Return only JSON in this shape: {"translations": [{"id": <the line's id>, "text": "<translation>", "reading": "<pronunciation of the original line, only when asked for above>"}]}, one entry per line, in the same order.
 
 Lines:
 ${JSON.stringify(lines)}`;
@@ -159,9 +159,9 @@ function buildListenPrompt(seconds, targetLanguage) {
     return `This is a ${Math.round(seconds)}-second clip from a podcast.
 Write down everything that is said, in the language it is spoken, as subtitle lines of one sentence or a short phrase each (about two TV subtitle lines at most).
 For each line give its start and end time in seconds from the start of this clip, as numbers with one decimal place, and translate it into ${targetLanguage}. Keep names, numbers and amounts exact.
-If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the line is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
+If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
 If nobody speaks, return an empty list. Speed matters more than polish: keep it quick and simple.
-Return only JSON in this shape: {"language": "<language spoken, in English>", "lines": [{"start": 0.0, "end": 3.2, "text": "<what was said>", "translation": "<translation>", "reading": "<pronunciation, only when asked for above>"}]}`;
+Return only JSON in this shape: {"language": "<language spoken, in English>", "lines": [{"start": 0.0, "end": 3.2, "text": "<what was said>", "translation": "<translation>", "reading": "<pronunciation of the original line, only when asked for above>"}]}`;
 }
 
 async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, modelChoice) {
