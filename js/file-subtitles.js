@@ -100,7 +100,9 @@ function buildTranslationPrompt(lines, targetLanguage, sourceLanguage) {
 They are consecutive lines from one podcast, so use the surrounding lines for context.
 Translate each line on its own, keeping its meaning and a natural subtitle style. Keep names, numbers and amounts exact.
 If a line is already in ${targetLanguage}, repeat it unchanged.
-Return only JSON in this shape: {"translations": [{"id": <the line's id>, "text": "<translation>"}]}, one entry per line, in the same order.
+If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the line is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
+Speed matters more than polish: keep it quick and simple.
+Return only JSON in this shape: {"translations": [{"id": <the line's id>, "text": "<translation>", "reading": "<pronunciation, only when asked for above>"}]}, one entry per line, in the same order.
 
 Lines:
 ${JSON.stringify(lines)}`;
@@ -131,7 +133,7 @@ async function translateWithGemini(apiKey, lines, targetLanguage, sourceLanguage
             const text = (data.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
             const parsed = JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
             return (Array.isArray(parsed) ? parsed : parsed.translations || [])
-                .map(item => ({ id: Number(item.id), text: String(item.text || '').trim() }));
+                .map(item => ({ id: Number(item.id), text: String(item.text || '').trim(), reading: String(item.reading || '').trim() }));
         } catch (err) {
             lastError = err;
             console.warn('Translation failed:', model.id, err.status || err.name, err.message);
@@ -157,8 +159,9 @@ function buildListenPrompt(seconds, targetLanguage) {
     return `This is a ${Math.round(seconds)}-second clip from a podcast.
 Write down everything that is said, in the language it is spoken, as subtitle lines of one sentence or a short phrase each (about two TV subtitle lines at most).
 For each line give its start and end time in seconds from the start of this clip, as numbers with one decimal place, and translate it into ${targetLanguage}. Keep names, numbers and amounts exact.
-If nobody speaks, return an empty list.
-Return only JSON in this shape: {"language": "<language spoken, in English>", "lines": [{"start": 0.0, "end": 3.2, "text": "<what was said>", "translation": "<translation>"}]}`;
+If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the line is pronounced, in Latin letters (pinyin with tone marks for Chinese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
+If nobody speaks, return an empty list. Speed matters more than polish: keep it quick and simple.
+Return only JSON in this shape: {"language": "<language spoken, in English>", "lines": [{"start": 0.0, "end": 3.2, "text": "<what was said>", "translation": "<translation>", "reading": "<pronunciation, only when asked for above>"}]}`;
 }
 
 async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, modelChoice) {
@@ -195,7 +198,8 @@ async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, mode
                     start: Number(line.start),
                     end: Number(line.end),
                     text: String(line.text || '').trim(),
-                    translation: String(line.translation || '').trim()
+                    translation: String(line.translation || '').trim(),
+                    reading: String(line.reading || '').trim()
                 }))
                 .filter(line => line.text && Number.isFinite(line.start))
                 .sort((a, b) => a.start - b.start);
@@ -214,6 +218,7 @@ export class FileSubtitlePipeline {
     constructor({ groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, savedRanges = [] }) {
         Object.assign(this, { groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError });
         this.ranges = savedRanges.map(range => [...range]);
+        this.useGroq = Boolean(this.groqKey);
         this.pending = [];
         this.stopped = false;
         this.duration = 0;
@@ -268,10 +273,11 @@ export class FileSubtitlePipeline {
         this.duration = samples.length / SAMPLE_RATE;
         this.timing.startedAt = performance.now();
 
-        const parallel = this.groqKey ? 1 : GEMINI_PARALLEL;
-        const longPiece = this.groqKey ? PIECE_SECONDS : GEMINI_PIECE_SECONDS;
         let failed = false;
         while (!this.stopped && !failed) {
+            // Decided each time, since Gemini takes over if Groq's hourly limit runs out
+            const parallel = this.useGroq ? 1 : GEMINI_PARALLEL;
+            const longPiece = this.useGroq ? PIECE_SECONDS : GEMINI_PIECE_SECONDS;
             if (this.pending.length >= parallel) {
                 await wait(200);
                 continue;
@@ -287,7 +293,7 @@ export class FileSubtitlePipeline {
 
             const startSample = Math.floor(start * SAMPLE_RATE);
             const continuesDone = [...this.ranges, ...this.pending].some(([, end]) => Math.abs(end - start) < 0.01);
-            const endSample = findQuietCut(samples, startSample, continuesDone ? longPiece : (this.groqKey ? FIRST_PIECE_SECONDS : GEMINI_FIRST_PIECE_SECONDS));
+            const endSample = findQuietCut(samples, startSample, continuesDone ? longPiece : (this.useGroq ? FIRST_PIECE_SECONDS : GEMINI_FIRST_PIECE_SECONDS));
             const end = endSample / SAMPLE_RATE;
 
             const range = [start, end];
@@ -310,11 +316,26 @@ export class FileSubtitlePipeline {
         const wav = encodeWav(pieceSamples);
         let segments;
         let translations = new Map();
-        if (this.groqKey) {
+        let readings = new Map();
+        // Groq's free plan allows about 30 minutes of audio an hour; when that runs out,
+        // Gemini listens instead, without stopping
+        let transcript = null;
+        const transcribeStarted = performance.now();
+        if (this.useGroq) {
             this.onStatus(`Transcribing ${formatDuration(start)}–${formatDuration(end)} with ${this.whisperModel} (${percent}% done)…`);
-            const transcribeStarted = performance.now();
-            const transcript = await this.callWithRetries('Groq', () => transcribeWithGroq(this.groqKey, wav, this.whisperModel));
-            if (!transcript) return false;
+            try {
+                transcript = await transcribeWithGroq(this.groqKey, wav, this.whisperModel);
+            } catch (err) {
+                if (err.status === 429) {
+                    this.useGroq = false;
+                    this.onStatus("Groq's free hourly limit is used up, so Gemini takes over…");
+                } else {
+                    transcript = await this.callWithRetries('Groq', () => transcribeWithGroq(this.groqKey, wav, this.whisperModel));
+                    if (!transcript) return false;
+                }
+            }
+        }
+        if (this.useGroq && transcript) {
             this.timing.transcribeMs += performance.now() - transcribeStarted;
             if (transcript.language && !this.sourceLanguage) {
                 this.sourceLanguage = transcript.language;
@@ -330,6 +351,7 @@ export class FileSubtitlePipeline {
                 if (!translated) return false;
                 this.timing.translateMs += performance.now() - translateStarted;
                 translations = new Map(translated.map(item => [item.id, item.text]));
+                readings = new Map(translated.map(item => [item.id, item.reading]));
             }
         } else {
             this.onStatus(`Gemini is listening to ${formatDuration(start)}–${formatDuration(end)} and translating (${percent}% done)…`);
@@ -343,6 +365,7 @@ export class FileSubtitlePipeline {
             }
             segments = heard.lines;
             translations = new Map(heard.lines.map((line, id) => [id, line.translation]));
+            readings = new Map(heard.lines.map((line, id) => [id, line.reading]));
         }
 
         // Whisper sometimes gives a time just past the end of the piece; keeping each line
@@ -352,7 +375,8 @@ export class FileSubtitlePipeline {
             start: start + Math.min(Math.max(0, segment.start), pieceLength - 0.5),
             end: start + Math.min(pieceLength, Math.max(segment.end, segment.start + 0.5)),
             original: segment.text,
-            translation: translations.get(id) || ''
+            translation: translations.get(id) || '',
+            reading: readings.get(id) || ''
         }));
         this.ranges.push([start, end]);
         this.timing.audioSeconds += end - start;

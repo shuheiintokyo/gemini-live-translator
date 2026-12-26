@@ -272,6 +272,8 @@ function selectEpisode(episode) {
     $('episode-title').textContent = episode.title;
     $('episode-show').textContent = episode.show || '';
     $('episode-picker').open = false;
+    $('stage-episode-title').textContent = episode.show ? `${episode.title} · ${episode.show}` : episode.title;
+    closePanel();
     $('stage-placeholder').textContent = 'Press play. The first lines are being prepared.';
     applySpeed();
     setMediaSession(episode);
@@ -405,7 +407,7 @@ function clearTranscript() {
     state.detectedLang = null;
     $('transcript-rows').innerHTML = '';
     $('transcript-empty').classList.remove('hidden');
-    ['sub-original', 'sub-original-prev', 'sub-translation', 'sub-translation-prev'].forEach(id => { $(id).textContent = ''; });
+    ['sub-original', 'sub-original-prev', 'sub-reading', 'sub-translation', 'sub-translation-prev'].forEach(id => { $(id).textContent = ''; });
     document.querySelector('.stage')?.classList.remove('has-line');
     study.lastIndex = null;
     study.loopCue = null;
@@ -462,6 +464,7 @@ async function beginPrepared(forget) {
         $('stage-placeholder').textContent = 'Add your Gemini key in Settings to get subtitles.';
         $('settings-panel').open = true;
         $('api-keys').open = true;
+        openPanel();
         return;
     }
 
@@ -573,6 +576,7 @@ function renderPreparedAt(seconds, force = false) {
     const previous = state.cues[isActive ? index - 1 : index];
     $('sub-translation').classList.remove('revealed');
     document.querySelector('.stage').classList.toggle('has-line', Boolean(isActive || previous));
+    setText($('sub-reading'), isActive ? cue.reading || '' : '');
     setText($('sub-original'), isActive ? cue.original : '');
     setText($('sub-translation'), isActive ? cue.translation : '');
     setText($('sub-original-prev'), previous ? previous.original : '');
@@ -600,13 +604,16 @@ function createCueRow(cue) {
     timeEl.textContent = formatTime(cue.start);
     const textEl = document.createElement('span');
     textEl.className = 'flex flex-col min-w-0';
+    const reading = document.createElement('span');
+    reading.className = 'cue-reading';
+    reading.textContent = cue.reading || '';
     const original = document.createElement('span');
     original.className = 'cue-original';
     original.textContent = cue.original;
     const translation = document.createElement('span');
     translation.className = 'cue-translation tr-text';
     translation.textContent = cue.translation;
-    textEl.append(original, translation);
+    textEl.append(reading, original, translation);
     const save = document.createElement('button');
     save.type = 'button';
     save.className = 'cue-save';
@@ -765,8 +772,18 @@ const study = {
     loopCue: null,
     lastIndex: null,
     lastUserScroll: 0,
-    dragging: false
+    dragging: false,
+    showScript: localStorage.getItem('podcast_show_script') === 'on',
+    reading: localStorage.getItem('podcast_reading') !== 'off'
 };
+
+function openPanel() {
+    document.body.classList.add('panel-open');
+}
+
+function closePanel() {
+    document.body.classList.remove('panel-open');
+}
 
 function applySpeed() {
     audioEl.defaultPlaybackRate = study.speed;
@@ -949,7 +966,7 @@ function setupStudy() {
         if (audioEl.paused) {
             if (!audioEl.src) {
                 $('episode-picker').open = true;
-                $('link-input').focus();
+                openPanel();
                 return;
             }
             audioEl.play().catch(() => {});
@@ -1005,11 +1022,42 @@ function setupStudy() {
     // A scroll by hand pauses following for a few seconds
     ['touchmove', 'wheel'].forEach(type => $('transcript-rows').addEventListener(type, () => { study.lastUserScroll = Date.now(); }, { passive: true }));
 
-    $('open-settings').addEventListener('click', () => {
-        const panel = $('settings-panel');
-        panel.open = !panel.open;
-        if (panel.open) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('open-settings').addEventListener('click', () => (document.body.classList.contains('panel-open') ? closePanel() : openPanel()));
+    $('close-panel').addEventListener('click', closePanel);
+    $('panel-backdrop').addEventListener('click', closePanel);
+    $('stage-episode').addEventListener('click', () => { $('episode-picker').open = true; openPanel(); });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePanel(); });
+
+    // On a computer the script is optional; the subtitle screen takes the whole window
+    const applyScript = () => {
+        document.body.classList.toggle('show-script', study.showScript);
+        $('toggle-script').setAttribute('aria-pressed', String(study.showScript));
+    };
+    $('toggle-script').addEventListener('click', () => {
+        study.showScript = !study.showScript;
+        localStorage.setItem('podcast_show_script', study.showScript ? 'on' : 'off');
+        applyScript();
+        followRow(state.highlightedRow);
     });
+    applyScript();
+
+    // Pronunciation above lines in languages not written in Latin letters
+    const applyReading = () => {
+        document.body.classList.toggle('no-reading', !study.reading);
+        document.querySelectorAll('.btn-reading-pill').forEach(btn => {
+            const isSelected = (btn.dataset.reading === 'on') === study.reading;
+            btn.setAttribute('aria-checked', String(isSelected));
+            btn.className = `btn-reading-pill px-3 py-2 rounded-lg text-label-sm transition-all cursor-pointer ${isSelected
+                ? 'bg-primary-container text-on-primary-container font-bold'
+                : 'text-on-surface-variant hover:text-on-surface'}`;
+        });
+    };
+    document.querySelectorAll('.btn-reading-pill').forEach(btn => btn.addEventListener('click', () => {
+        study.reading = btn.dataset.reading === 'on';
+        localStorage.setItem('podcast_reading', study.reading ? 'on' : 'off');
+        applyReading();
+    }));
+    applyReading();
     // The menu closes after a choice
     document.querySelectorAll('.more-menu-panel button').forEach(btn => btn.addEventListener('click', () => btn.closest('details').open = false));
 
@@ -1029,6 +1077,7 @@ async function restoreLastEpisode() {
     if (state.episodes.length) return;
     try {
         const episode = await loadLastEpisode();
+        if (!episode && !state.episodes.length) openPanel();
         if (!episode || state.episodes.length) return;
         episode.restored = true;
         state.episodes = [episode];
@@ -1037,6 +1086,7 @@ async function restoreLastEpisode() {
         setStatus('Reopened your last episode. Press play to continue.');
     } catch (err) {
         console.warn('Last episode not reopened:', err);
+        if (!state.episodes.length) openPanel();
     }
 }
 
@@ -1109,6 +1159,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 setStatus('Playing without subtitles: add your Gemini key in Settings → API keys.');
                 $('settings-panel').open = true;
                 $('api-keys').open = true;
+                openPanel();
                 return;
             }
             if (!state.preparer && !state.isStartingPrepared) startPrepared();

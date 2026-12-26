@@ -80,11 +80,41 @@ dialog::backdrop {
 /* =============================================================================
    Podcast Study page
    ========================================================================== */
-.podcast-page { --dock-h: 128px; }
+.podcast-page { --header-h: calc(3.5rem + env(safe-area-inset-top)); --dock-h: 128px; }
+
+/* The study screen fills the window between the header and the player, and the page
+   itself never scrolls: only the script box does */
 .study-main {
-    padding-top: calc(3.5rem + env(safe-area-inset-top) + 0.75rem);
-    padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom) + 1.5rem);
+    position: fixed; left: 0; right: 0;
+    top: var(--header-h);
+    bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+    padding: 0.75rem;
 }
+.study-layout {
+    height: 100%; max-width: 76rem; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 0.75rem;
+}
+.script-section { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* Episodes and settings: a panel that slides in from the right */
+.side-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+    width: min(26rem, 94vw);
+    display: flex; flex-direction: column; gap: 0.75rem;
+    padding: calc(env(safe-area-inset-top) + 0.9rem) 0.9rem calc(env(safe-area-inset-bottom) + 1.5rem);
+    background: #0f131d; border-left: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.45);
+    overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(105%); transition: transform 0.28s ease;
+}
+body.panel-open .side-panel { transform: none; }
+.panel-backdrop {
+    position: fixed; inset: 0; z-index: 55; background: rgba(5, 7, 12, 0.55);
+    opacity: 0; pointer-events: none; transition: opacity 0.28s;
+}
+body.panel-open .panel-backdrop { opacity: 1; pointer-events: auto; }
+.desktop-only { display: none; }
+.icon-btn[aria-pressed="true"] { background: rgba(160, 120, 255, 0.25); color: #e9ddff; }
 
 .study-card {
     border-radius: 1.25rem;
@@ -151,16 +181,21 @@ dialog::backdrop {
 
 /* The stage: the sentence being spoken now, in both languages */
 .stage {
+    flex: none;
     border-radius: 1.5rem;
     background: radial-gradient(120% 90% at 50% 0%, #1a1530 0%, #07090f 70%);
     border: 1px solid rgba(255, 255, 255, 0.06);
-    padding: 1.25rem 1.1rem 0.9rem;
+    padding: 0.8rem 1rem 0.7rem;
     display: flex; flex-direction: column; gap: 0.6rem;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
+.stage-episode {
+    display: flex; align-items: center; gap: 0.35rem; max-width: 100%;
+    font-size: 12px; color: #958ea0; text-align: left; cursor: pointer;
+}
 .stage-lines {
     position: relative;
-    min-height: 15rem;
+    min-height: 6.5rem;
     display: flex; flex-direction: column; justify-content: flex-end; gap: 0.9rem;
     text-align: center;
 }
@@ -196,6 +231,41 @@ dialog::backdrop {
     .sub-block.is-equal .sub-current, .sub-block.is-equal .sub-prev { font-size: 22px; }
 }
 
+/* Pronunciation, for languages not written in Latin letters */
+.sub-reading { font-size: 13px; line-height: 1.4; color: #b8a6ff; letter-spacing: 0.01em; }
+.sub-reading:empty, .cue-reading:empty { display: none; }
+.cue-reading { display: block; font-size: 12px; line-height: 1.4; color: #a99cf0; margin-bottom: 0.1rem; }
+body.no-reading .sub-reading, body.no-reading .cue-reading { display: none; }
+
+/* Phone: the script is the main view; the subtitle box above stays small */
+@media (max-width: 1023px) {
+    .sub-block .sub-prev { display: none; }
+    .sub-block.is-equal .sub-current, .sub-block.is-focus .sub-current { font-size: 16px; }
+    .stage-lines { gap: 0.35rem; }
+    .stage-speed { display: none; }
+    .cue-row.is-active .cue-original { font-size: 19px; font-weight: 600; color: #fff; }
+    .cue-row.is-active .cue-translation { font-size: 16px; color: #e9e4f5; }
+    .cue-row.is-active .cue-reading { font-size: 13px; }
+}
+
+/* Computer: the subtitle screen takes the whole window; the script is optional */
+@media (min-width: 1024px) {
+    .desktop-only { display: grid; }
+    .script-section { display: none; }
+    body.show-script .script-section { display: flex; }
+    body.show-script .study-layout { flex-direction: row; }
+    body.show-script .script-section { flex: 0 0 34%; }
+    .stage { flex: 1; min-height: 0; padding: 1.25rem 2rem 1rem; }
+    .stage-lines { flex: 1; min-height: 0; justify-content: center; gap: 2.2rem; }
+    .sub-block .sub-current, .sub-block .sub-prev { font-size: 24px; }
+    .sub-block.is-equal .sub-current { font-size: 38px; line-height: 1.35; }
+    .sub-block.is-equal .sub-prev { font-size: 24px; }
+    .sub-block.is-focus .sub-current { font-size: 46px; }
+    .sub-block.is-focus .sub-prev { font-size: 28px; }
+    .sub-reading { font-size: 18px; }
+    body.show-script .sub-block.is-equal .sub-current { font-size: 30px; }
+}
+
 /* Script */
 .toggle-chip {
     display: inline-flex; align-items: center; gap: 0.25rem; list-style: none;
@@ -217,6 +287,7 @@ dialog::backdrop {
 .more-menu-panel button:hover { background: rgba(255, 255, 255, 0.06); }
 
 .script-empty {
+    flex: none;
     display: flex; flex-direction: column; gap: 0.55rem; padding: 1.1rem;
     border-radius: 1.25rem; background: rgba(23, 27, 38, 0.6); border: 1px solid rgba(255, 255, 255, 0.04);
     font-size: 13px; color: #cbc3d7;
@@ -249,7 +320,7 @@ dialog::backdrop {
 /* The script box: its own scroll area, a little over half the screen */
 .script-scroll {
     position: relative;
-    max-height: 52vh;
+    flex: 1; min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -257,9 +328,7 @@ dialog::backdrop {
     border-radius: 1rem;
 }
 .script-scroll:empty { display: none; }
-@media (min-width: 1024px) {
-    .script-scroll { max-height: calc(100vh - 34rem); min-height: 16rem; }
-}
+
 
 /* Practice: translations hidden until tapped */
 body.hide-tr .tr-text:not(.revealed) { filter: blur(7px); user-select: none; }

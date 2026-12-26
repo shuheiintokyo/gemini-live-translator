@@ -32,18 +32,23 @@
                     <a class="px-3 py-1.5 rounded-full text-label-md text-on-surface-variant hover:text-on-surface" href="index.html">Live</a>
                     <a class="px-3 py-1.5 rounded-full text-label-md bg-primary-container text-on-primary-container font-bold" href="podcast.html" aria-current="page">Podcast</a>
                 </nav>
-                <button id="open-settings" type="button" class="icon-btn" aria-label="Settings">
+                <button id="toggle-script" type="button" class="icon-btn desktop-only" aria-pressed="false" aria-label="Show the script" title="Show the script">
+                    <span class="material-symbols-outlined">subject</span>
+                </button>
+                <button id="open-settings" type="button" class="icon-btn" aria-label="Episodes and settings" title="Episodes and settings">
                     <span class="material-symbols-outlined">tune</span>
                 </button>
             </div>
         </div>
     </header>
 
-    <main class="study-main w-full min-h-screen bg-surface px-space-sm sm:px-gutter">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md w-full items-start max-w-6xl mx-auto">
-
-            <!-- LEFT: episode and settings (on a phone these sit above the study area, folded) -->
-            <aside class="lg:col-span-4 flex flex-col gap-space-sm w-full lg:sticky lg:top-20">
+    <!-- Episodes and settings slide in from the side, so the study screen keeps the whole window -->
+    <div id="panel-backdrop" class="panel-backdrop"></div>
+    <aside id="side-panel" class="side-panel" aria-label="Episodes and settings">
+            <div class="flex items-center justify-between pb-space-xs">
+                <span class="font-headline-sm text-body-md font-semibold">Episodes &amp; settings</span>
+                <button id="close-panel" type="button" class="icon-btn" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+            </div>
 
                 <!-- Episode -->
                 <section class="study-card">
@@ -163,6 +168,15 @@
                                 </div>
                             </div>
 
+                            <div class="flex flex-col gap-1">
+                                <span class="field-label">Pronunciation</span>
+                                <div class="seg grid-cols-2" role="radiogroup" aria-label="Pronunciation">
+                                    <button class="btn-reading-pill" type="button" data-reading="on">Show</button>
+                                    <button class="btn-reading-pill" type="button" data-reading="off">Hide</button>
+                                </div>
+                                <p class="text-[11px] text-on-surface-variant leading-snug">Shown above lines in languages not written in Latin letters, such as Chinese, Korean, Arabic or Georgian.</p>
+                            </div>
+
                             <details id="api-keys" class="fold fold-inner">
                                 <summary class="fold-summary">
                                     <span class="material-symbols-outlined text-[18px]">key</span>
@@ -182,16 +196,21 @@
                         </div>
                     </details>
                 </section>
-            </aside>
+    </aside>
 
-            <!-- RIGHT: what is being said now, and the script -->
-            <section class="lg:col-span-8 flex flex-col gap-space-md w-full min-w-0">
+    <main class="study-main">
+            <section class="study-layout">
 
                 <!-- Now: the current sentence in both languages -->
                 <div class="stage">
+                    <button id="stage-episode" type="button" class="stage-episode">
+                        <span class="material-symbols-outlined text-[16px]">podcasts</span>
+                        <span id="stage-episode-title" class="truncate">Open an episode</span>
+                    </button>
                     <div class="stage-lines">
                         <div id="sub-original-block" class="sub-block flex flex-col gap-0.5">
                             <p id="sub-original-prev" class="sub-prev"></p>
+                            <p id="sub-reading" class="sub-reading"></p>
                             <p id="sub-original" class="sub-current"></p>
                         </div>
                         <div id="sub-translation-block" class="sub-block sub-translation flex flex-col gap-0.5">
@@ -210,7 +229,7 @@
                 </div>
 
                 <!-- Script -->
-                <div class="flex flex-col gap-space-sm">
+                <div class="script-section">
                     <div class="flex items-center justify-between gap-space-xs">
                         <span class="font-headline-sm text-body-md font-semibold">Script</span>
                         <div class="flex items-center gap-1">
@@ -243,7 +262,6 @@
                     <div id="transcript-rows" class="script-scroll flex flex-col gap-1.5 [overflow-anchor:none]"></div>
                 </div>
             </section>
-        </div>
     </main>
 
     <!-- PLAYER DOCK: always at the bottom, thumb-sized controls for studying -->
