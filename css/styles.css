@@ -282,7 +282,7 @@ body.no-reading .sub-reading, body.no-reading .cue-reading { display: none; }
 }
 
 /* Light theme for the shared colours this page uses */
-.podcast-page { background: #ffffff; color: #1d1d22; }
+body.podcast-page, body.podcast-page.bg-surface, body.podcast-page.text-on-surface { background: #ffffff; color: #1d1d22; }
 .podcast-page header { background: rgba(255, 255, 255, 0.94) !important; border-color: #e5e5ea !important; }
 .podcast-page .bg-surface { background: #ffffff; }
 .podcast-page .text-on-surface { color: #1d1d22; }
