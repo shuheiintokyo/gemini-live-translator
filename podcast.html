@@ -211,6 +211,11 @@
                             <span class="material-symbols-outlined text-[16px]">podcasts</span>
                             <span id="stage-episode-title" class="truncate">Open an episode</span>
                         </button>
+                        <!-- Shown only when something really stops the subtitles; tap it to read why -->
+                        <div class="issue-wrap">
+                            <button id="issue-btn" type="button" class="issue-btn" hidden aria-label="Show the problem" aria-expanded="false"><span class="material-symbols-outlined text-[18px]">warning</span></button>
+                            <div id="issue-pop" class="issue-pop" hidden role="dialog"><p id="issue-text"></p></div>
+                        </div>
                         <button id="stage-lang" type="button" class="stage-lang" title="Change the translation language"></button>
                     </div>
                     <div class="stage-lines">

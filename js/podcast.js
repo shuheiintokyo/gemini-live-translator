@@ -290,10 +290,23 @@ function selectEpisode(episode) {
 // -----------------------------------------------------------------------------
 // Subtitles
 // -----------------------------------------------------------------------------
+// A real problem shows only as a small warning mark; tapping it shows the details
+function reportIssue(text) {
+    $('issue-text').textContent = text;
+    $('issue-btn').hidden = false;
+    setStatus('Subtitles stopped. Tap the warning mark for why.');
+}
+
+function clearIssue() {
+    $('issue-btn').hidden = true;
+    $('issue-pop').hidden = true;
+    $('issue-btn').setAttribute('aria-expanded', 'false');
+}
+
 function setStatus(text) {
     $('sub-status').textContent = text;
     const working = /…|Getting|Reading|listening|Transcribing|Translating|ready as soon|starts as soon/i.test(text);
-    const problem = /failed|limit|refused|busy|error|needed|without subtitles/i.test(text);
+    const problem = /stopped|refused|needed|without subtitles/i.test(text);
     $('status-dot').className = `status-dot ${problem ? 'is-problem' : working ? 'is-working' : state.cues.length ? 'is-ready' : ''}`;
 }
 
@@ -450,6 +463,7 @@ function getEpisodeSamples() {
 // Prepared mode: timed lines from Gemini, shown as the player reaches them
 // -----------------------------------------------------------------------------
 async function startPrepared({ forget = false } = {}) {
+    clearIssue();
     stopPrepared();
     state.isStartingPrepared = true;
     try {
@@ -512,8 +526,7 @@ async function beginPrepared(forget) {
         },
         onError: (text) => {
             if (state.preparer !== preparer) return;
-            setStatus(text);
-            showToast(text, "error", "warning");
+            reportIssue(text);
         }
     });
     state.preparer = preparer;
@@ -1009,7 +1022,24 @@ function updateSettingsSummary() {
         : '<span class="text-error">Needed</span>';
 }
 
+function setupIssue() {
+    const btn = $('issue-btn');
+    const pop = $('issue-pop');
+    btn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        pop.hidden = !pop.hidden;
+        btn.setAttribute('aria-expanded', String(!pop.hidden));
+    });
+    document.addEventListener('click', (event) => {
+        if (!pop.hidden && !event.target.closest('.issue-wrap')) {
+            pop.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+        }
+    });
+}
+
 function setupStudy() {
+    setupIssue();
     applySpeed();
     updateStudyButtons();
     updateSavedCount();

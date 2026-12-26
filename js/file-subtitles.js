@@ -429,13 +429,13 @@ export class FileSubtitlePipeline {
                 if ([500, 502, 503, 504].includes(err.status) && service === 'Gemini' && rateWaits < 15) {
                     rateWaits++;
                     attempt--;
-                    await this.countdown(Math.min(15 * rateWaits, 60), 'Gemini is busy right now. Trying again');
+                    await this.countdown(Math.min(15 * rateWaits, 60), 'Short pause: Gemini is busy.');
                     continue;
                 }
                 if (err.status === 429 && service === 'Gemini' && rateWaits < 15) {
                     rateWaits++;
                     attempt--;
-                    await this.countdown(Math.min(err.retryAfter || 30, MAX_RATE_LIMIT_WAIT_SECONDS), `Waiting for ${service}'s free per-minute limit.`);
+                    await this.countdown(Math.min(err.retryAfter || 30, MAX_RATE_LIMIT_WAIT_SECONDS), 'Short pause before the next lines.');
                     continue;
                 }
                 if (err.status === 429) {
@@ -460,7 +460,7 @@ export class FileSubtitlePipeline {
 
     async countdown(seconds, reason) {
         for (let left = Math.ceil(seconds); left > 0 && !this.stopped; left--) {
-            this.onStatus(`${reason} Trying again in ${left} s…`);
+            this.onStatus(`${reason} Continuing in ${left} s…`);
             await wait(1000);
         }
     }

@@ -496,3 +496,16 @@ body.podcast-page .study-main { background: var(--field); }
 .podcast-page .cue-row.is-active .cue-time { color: var(--accent); }
 /* The study area runs right down behind the player bar, so no white strip shows between them */
 body.podcast-page .study-main { bottom: 0; padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom) + 0.75rem); }
+
+/* The warning mark: quiet until tapped */
+.issue-wrap { position: relative; display: flex; align-items: center; }
+.issue-btn { width: 2rem; height: 2rem; border-radius: 999px; display: grid; place-items: center; color: #b86e00; background: #fbf1dc; cursor: pointer; margin-right: 0.4rem; }
+.issue-btn[hidden] { display: none; }
+.issue-btn:hover { background: #f6e5c0; }
+.issue-pop {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(20rem, 80vw);
+    padding: 0.75rem 0.9rem; border-radius: 0.9rem; background: var(--paper, #fffdf7); color: var(--ink, #24261f);
+    border: 1px solid #ecdcb7; box-shadow: 0 10px 30px rgba(60, 50, 20, 0.15);
+    font-size: 13px; line-height: 1.5; text-align: left;
+}
+.issue-pop[hidden] { display: none; }
