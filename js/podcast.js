@@ -642,8 +642,8 @@ function renderPreparedTranscript() {
 // it don't push what you're reading down the page
 function insertCues(newCues) {
     const rows = $('transcript-rows');
-    const anchor = [...rows.children].find(row => row.getBoundingClientRect().bottom > 0);
-    const anchorTop = anchor?.getBoundingClientRect().top;
+    const anchor = [...rows.children].find(row => row.offsetTop + row.offsetHeight > rows.scrollTop);
+    const anchorTop = anchor?.offsetTop;
 
     newCues.forEach(cue => {
         cue.id = state.nextCueId++;
@@ -653,9 +653,9 @@ function insertCues(newCues) {
         rows.insertBefore(createCueRow(cue), rows.children[at] || null);
     });
 
-    if (anchor && anchorTop < window.innerHeight) {
-        const shift = anchor.getBoundingClientRect().top - anchorTop;
-        if (shift) window.scrollBy(0, shift);
+    if (anchor) {
+        const shift = anchor.offsetTop - anchorTop;
+        if (shift) rows.scrollTop += shift;
     }
     $('transcript-empty').classList.toggle('hidden', state.cues.length > 0);
 }
@@ -850,13 +850,16 @@ function updateStudyButtons() {
     $('transcript-rows').classList.toggle('saved-only', study.savedOnly);
 }
 
-// Keeps the line being spoken in view, unless you scrolled away in the last few seconds
+// Keeps the line being spoken in view inside the script box only; the page itself never
+// moves. Following waits a few seconds after you scroll the box yourself
 function followRow(row) {
     if (!row || !study.follow || Date.now() - study.lastUserScroll < 6000) return;
-    const rect = row.getBoundingClientRect();
-    const dockTop = window.innerHeight - document.querySelector('.dock').offsetHeight;
-    if (rect.top > 80 && rect.bottom < dockTop - 40) return;
-    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const box = $('transcript-rows');
+    const top = row.offsetTop;
+    const visibleTop = box.scrollTop + 8;
+    const visibleBottom = box.scrollTop + box.clientHeight - 8;
+    if (top >= visibleTop && top + row.offsetHeight <= visibleBottom) return;
+    box.scrollTo({ top: Math.max(0, top - box.clientHeight / 3), behavior: 'smooth' });
 }
 
 // Saved lines are kept on this device per episode, by their time in the episode
@@ -1000,7 +1003,7 @@ function setupStudy() {
     setInterval(updateDock, 500);
 
     // A scroll by hand pauses following for a few seconds
-    ['touchmove', 'wheel'].forEach(type => window.addEventListener(type, () => { study.lastUserScroll = Date.now(); }, { passive: true }));
+    ['touchmove', 'wheel'].forEach(type => $('transcript-rows').addEventListener(type, () => { study.lastUserScroll = Date.now(); }, { passive: true }));
 
     $('open-settings').addEventListener('click', () => {
         const panel = $('settings-panel');

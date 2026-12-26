@@ -246,6 +246,21 @@ dialog::backdrop {
 .cue-row.is-saved .cue-save { color: #ffd166; }
 .cue-row.is-saved .cue-save .material-symbols-outlined { font-variation-settings: 'FILL' 1; }
 
+/* The script box: its own scroll area, a little over half the screen */
+.script-scroll {
+    position: relative;
+    max-height: 52vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+    border-radius: 1rem;
+}
+.script-scroll:empty { display: none; }
+@media (min-width: 1024px) {
+    .script-scroll { max-height: calc(100vh - 34rem); min-height: 16rem; }
+}
+
 /* Practice: translations hidden until tapped */
 body.hide-tr .tr-text:not(.revealed) { filter: blur(7px); user-select: none; }
 #transcript-rows.saved-only > .cue-row:not(.is-saved) { display: none; }

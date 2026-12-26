@@ -239,7 +239,8 @@
                         <div class="skeleton-line w-10/12"></div>
                         <p class="pt-space-xs">Each sentence appears here with its translation. Tap a line to hear it again.</p>
                     </div>
-                    <div id="transcript-rows" class="flex flex-col gap-1.5 [overflow-anchor:none]"></div>
+                    <!-- The script scrolls inside its own box, so following it never moves the page -->
+                    <div id="transcript-rows" class="script-scroll flex flex-col gap-1.5 [overflow-anchor:none]"></div>
                 </div>
             </section>
         </div>
