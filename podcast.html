@@ -3,8 +3,9 @@
 
 <head>
     <meta charset="utf-8" />
-    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
-    <title>Podcast Subtitles</title>
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
+    <meta name="theme-color" content="#0b0f19" />
+    <title>Podcast Study</title>
 
     <!-- Material Symbols & Typography -->
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
@@ -17,173 +18,256 @@
     <script src="js/tailwind-config.js"></script>
 </head>
 
-<body class="bg-surface text-on-surface font-body-md text-body-md antialiased">
+<body class="podcast-page bg-surface text-on-surface font-body-md text-body-md antialiased">
 
     <!-- TOP HEADER BAR -->
-    <header class="fixed top-0 left-0 right-0 h-16 z-50 bg-[#0b0f19]/90 backdrop-blur-2xl border-b border-white/[0.08]">
-        <div class="w-full h-16 px-3 sm:px-gutter flex items-center justify-between gap-space-sm">
-            <div class="flex items-center gap-space-xs sm:gap-space-sm min-w-0">
-                <span class="material-symbols-outlined text-[24px] sm:text-[28px] text-primary">auto_awesome</span>
-                <span class="font-headline-sm text-[16px] sm:text-headline-sm font-semibold tracking-tight text-on-surface leading-none truncate">Gemini Live Translator</span>
+    <header class="fixed top-0 left-0 right-0 z-50 bg-[#0b0f19]/90 backdrop-blur-2xl border-b border-white/[0.08] pt-[env(safe-area-inset-top)]">
+        <div class="w-full h-14 px-3 sm:px-gutter flex items-center justify-between gap-space-sm">
+            <div class="flex items-center gap-space-xs min-w-0">
+                <span class="material-symbols-outlined text-[24px] text-primary">auto_awesome</span>
+                <span class="font-headline-sm text-[16px] font-semibold tracking-tight text-on-surface leading-none truncate">Podcast Study</span>
             </div>
-            <nav class="flex items-center gap-1 p-1 rounded-full bg-surface-container-lowest">
-                <a class="px-3 py-1.5 rounded-full text-label-md text-on-surface-variant hover:text-on-surface" href="index.html">Live</a>
-                <a class="px-3 py-1.5 rounded-full text-label-md bg-primary-container text-on-primary-container font-bold" href="podcast.html" aria-current="page">Podcast</a>
-            </nav>
+            <div class="flex items-center gap-1.5">
+                <nav class="flex items-center gap-1 p-1 rounded-full bg-surface-container-lowest">
+                    <a class="px-3 py-1.5 rounded-full text-label-md text-on-surface-variant hover:text-on-surface" href="index.html">Live</a>
+                    <a class="px-3 py-1.5 rounded-full text-label-md bg-primary-container text-on-primary-container font-bold" href="podcast.html" aria-current="page">Podcast</a>
+                </nav>
+                <button id="open-settings" type="button" class="icon-btn" aria-label="Settings">
+                    <span class="material-symbols-outlined">tune</span>
+                </button>
+            </div>
         </div>
     </header>
 
-    <main class="w-full pt-20 min-h-screen bg-surface px-space-sm sm:px-gutter pb-space-xl">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md w-full items-start">
+    <main class="study-main w-full min-h-screen bg-surface px-space-sm sm:px-gutter">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md w-full items-start max-w-6xl mx-auto">
 
-            <!-- LEFT COLUMN: EPISODES -->
-            <aside class="lg:col-span-4 flex flex-col gap-space-md w-full">
-                <div class="rounded-2xl bg-surface-container-low/90 p-space-md flex flex-col gap-space-sm shadow-xl border border-white/[0.04]">
-                    <span class="font-headline-sm text-body-md font-semibold">Episodes</span>
-                    <!-- iPhone: the Podcasts app's downloads can't be opened here, so its share link is used -->
-                    <form id="link-form" class="flex flex-col gap-space-xs">
-                        <label for="link-input" class="text-label-sm text-on-surface-variant uppercase">Podcast link</label>
-                        <div class="flex gap-space-xs">
-                            <input id="link-input" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link from Podcasts" class="flex-1 min-w-0 bg-surface-container-high text-on-surface p-2 rounded-xl border border-white/[0.08] outline-none text-xs" />
-                            <button id="link-paste-btn" type="button" class="px-3 py-2 rounded-xl bg-surface-container-high text-on-surface font-bold text-label-sm cursor-pointer">Paste</button>
-                            <button id="link-go-btn" type="submit" class="px-3 py-2 rounded-xl bg-primary-container text-on-primary-container font-bold text-label-sm cursor-pointer">Open</button>
-                        </div>
-                        <p id="link-status" class="text-[11px] text-on-surface-variant leading-snug min-h-[1.2em]"></p>
-                        <div id="link-results" class="flex flex-col gap-space-xs max-h-[40vh] overflow-y-auto"></div>
-                    </form>
-                    <div id="file-buttons" class="grid grid-cols-2 gap-space-xs">
-                        <label id="folder-button" class="flex items-center justify-center gap-1 px-space-sm py-2 rounded-xl bg-surface-container-high text-on-surface font-bold text-label-md cursor-pointer text-center">
-                            <span class="material-symbols-outlined text-[18px]">folder_open</span>Podcasts folder
-                            <input id="folder-input" type="file" webkitdirectory multiple class="hidden" />
-                        </label>
-                        <label class="flex items-center justify-center gap-1 px-space-sm py-2 rounded-xl bg-secondary text-on-secondary font-bold text-label-md cursor-pointer text-center">
-                            <span class="material-symbols-outlined text-[18px]">audio_file</span>One file
-                            <input id="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" class="hidden" />
-                        </label>
-                    </div>
-                    <details id="podcast-help" class="rounded-xl bg-surface-container-high/60 border border-white/[0.06]" open>
-                        <summary class="p-space-sm cursor-pointer font-label-sm text-label-sm text-on-surface-variant uppercase">Where are my podcasts?</summary>
-                        <div class="px-space-sm pb-space-sm flex flex-col gap-space-xs text-body-sm text-on-surface-variant leading-snug">
-                            <p class="font-bold text-on-surface">On iPhone</p>
-                            <p>The Podcasts app keeps its downloads to itself, so use the episode's link instead.</p>
-                            <ol class="list-decimal pl-5 flex flex-col gap-1">
-                                <li>In Podcasts, press and hold the episode (or tap <strong class="text-on-surface">•••</strong>), tap <strong class="text-on-surface">Share</strong>, then <strong class="text-on-surface">Copy Link</strong>.</li>
-                                <li>Come back here and tap <strong class="text-on-surface">Paste</strong>, then <strong class="text-on-surface">Open</strong>. The episode is fetched from the show's public feed.</li>
-                                <li>A show's link lists its recent episodes; tap one to open it.</li>
-                            </ol>
-                            <p>An audio file saved in the Files app opens with <strong class="text-on-surface">One file</strong>. Subscriber-only episodes have no public audio, so they can't be opened.</p>
-                            <details class="pt-1">
-                                <summary class="cursor-pointer text-label-md text-secondary">On a Mac</summary>
-                                <div class="flex flex-col gap-space-xs pt-space-xs">
-                                    <ol class="list-decimal pl-5 flex flex-col gap-1">
-                                        <li>Download the episode in the Podcasts app on this Mac.</li>
-                                        <li>Click <strong class="text-on-surface">One file</strong>.</li>
-                                        <li>In the window's sidebar, under <strong class="text-on-surface">Media</strong>, click <strong class="text-on-surface">Music</strong>, then open <strong class="text-on-surface">Podcasts</strong> and the show.</li>
-                                        <li>Choose the episode and click <strong class="text-on-surface">Upload</strong> or <strong class="text-on-surface">Open</strong>.</li>
-                                    </ol>
-                                    <p>To list all downloaded episodes at once, click <strong class="text-on-surface">Podcasts folder</strong>, press <strong class="text-on-surface">Cmd+Shift+G</strong>, paste this path and choose that folder. Many episodes there have no title, so they show by date.</p>
-                                    <code id="podcasts-path" class="p-2 rounded-lg bg-surface-container-lowest text-[11px] text-on-surface break-all">~/Library/Group Containers/243LU875E5.groups.com.apple.podcasts/Library/Cache</code>
-                                    <button id="copy-path-btn" class="self-start text-secondary font-bold text-label-md cursor-pointer" type="button">Copy this path</button>
-                                </div>
-                            </details>
-                            <p class="text-[11px]">Files stay on this device. In Prepared mode the audio goes to Groq to be transcribed and the text to Gemini to be translated; in Live mode the audio goes to Gemini.</p>
-                        </div>
-                    </details>
-                    <details id="api-keys" class="rounded-xl bg-surface-container-high/60 border border-white/[0.06]">
-                        <summary class="p-space-sm cursor-pointer font-label-sm text-label-sm text-on-surface-variant uppercase">API keys</summary>
-                        <div class="px-space-sm pb-space-sm flex flex-col gap-space-xs text-body-sm text-on-surface-variant leading-snug">
-                            <p>Only the Gemini key is needed: Gemini listens and translates. A Groq key is optional; with it, Groq Whisper writes the lines and their timing is more exact. Keys are saved on this device only and sent only to Groq and Google.</p>
-                            <label for="groq-key-input" class="text-label-sm uppercase">Groq API key (optional) · <a class="underline text-secondary" href="https://console.groq.com/keys" target="_blank" rel="noopener">get one</a></label>
-                            <input id="groq-key-input" type="password" autocomplete="off" placeholder="Paste your Groq key" class="bg-surface-container-high text-on-surface p-2 rounded-lg border border-white/[0.08] outline-none text-xs" />
-                            <label for="gemini-key-input" class="text-label-sm uppercase">Gemini API key · <a class="underline text-secondary" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">get one</a></label>
-                            <input id="gemini-key-input" type="password" autocomplete="off" placeholder="Paste your Gemini key" class="bg-surface-container-high text-on-surface p-2 rounded-lg border border-white/[0.08] outline-none text-xs" />
-                            <p class="text-[11px]">The Gemini key is the same one the Live page uses, so saving it here updates it there too. Keep both keys private.</p>
-                            <button id="save-keys-btn" class="self-start px-3 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-label-sm cursor-pointer" type="button">Save keys</button>
-                        </div>
-                    </details>
-                    <p id="episode-empty" class="text-body-sm text-on-surface-variant">No episodes loaded yet.</p>
-                    <div id="episode-list" class="flex flex-col gap-space-xs max-h-[50vh] overflow-y-auto"></div>
-                </div>
-            </aside>
+            <!-- LEFT: episode and settings (on a phone these sit above the study area, folded) -->
+            <aside class="lg:col-span-4 flex flex-col gap-space-sm w-full lg:sticky lg:top-20">
 
-            <!-- RIGHT COLUMN: PLAYER & SUBTITLES -->
-            <section class="lg:col-span-8 flex flex-col gap-space-md w-full">
-                <div class="rounded-2xl bg-surface-container-low/90 p-space-md flex flex-col gap-space-sm shadow-xl border border-white/[0.04]">
-                    <div class="flex flex-wrap items-center justify-between gap-space-sm">
-                        <div class="min-w-0 max-w-full">
+                <!-- Episode -->
+                <section class="study-card">
+                    <div class="flex items-center gap-space-sm">
+                        <div class="episode-art" aria-hidden="true">
+                            <span class="material-symbols-outlined">podcasts</span>
+                        </div>
+                        <div class="min-w-0 flex-1">
                             <p id="episode-title" class="font-headline-sm text-body-md font-bold truncate">Choose an episode</p>
                             <p id="episode-show" class="text-label-sm text-on-surface-variant truncate"></p>
                         </div>
-                        <label class="flex items-center gap-space-xs text-label-md text-on-surface-variant w-full sm:w-auto">
-                            <span class="shrink-0">Subtitles in</span>
-                            <select id="target-lang-select" class="flex-1 min-w-0 sm:w-56 bg-surface-container-high text-on-surface p-2 rounded-xl border border-white/[0.08] outline-none text-xs"></select>
-                        </label>
-                    </div>
-                    <audio id="episode-audio" controls preload="metadata" class="w-full"></audio>
-
-                    <div class="flex flex-wrap items-center justify-between gap-space-sm">
-                        <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Subtitle mode</span>
-                        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container-lowest" role="radiogroup" aria-label="Subtitle mode">
-                            <button class="btn-mode-pill" type="button" role="radio" data-mode="prepared">Prepared</button>
-                            <button class="btn-mode-pill" type="button" role="radio" data-mode="live">Live</button>
-                        </div>
-                    </div>
-                    <p id="mode-hint" class="text-[11px] text-on-surface-variant leading-snug -mt-1"></p>
-                    <div id="prepared-models" class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
-                        <label class="flex flex-col gap-1 text-label-sm text-on-surface-variant uppercase">
-                            Transcription
-                            <select id="whisper-model-select" class="bg-surface-container-high text-on-surface p-2 rounded-xl border border-white/[0.08] outline-none text-xs normal-case"></select>
-                        </label>
-                        <label class="flex flex-col gap-1 text-label-sm text-on-surface-variant uppercase">
-                            Translation
-                            <select id="translation-model-select" class="bg-surface-container-high text-on-surface p-2 rounded-xl border border-white/[0.08] outline-none text-xs normal-case"></select>
-                        </label>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-space-sm">
-                        <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Text size</span>
-                        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface-container-lowest" role="radiogroup" aria-label="Subtitle text size">
-                            <button class="btn-focus-pill" type="button" data-focus="equal">Same</button>
-                            <button class="btn-focus-pill" type="button" data-focus="original">Original</button>
-                            <button class="btn-focus-pill" type="button" data-focus="translation">Translation</button>
-                        </div>
                     </div>
 
-                    <!-- Subtitles, like on TV: the finished line rolls up while the next one grows -->
-                    <div class="rounded-2xl bg-black px-space-md py-space-lg min-h-[16rem] sm:min-h-[18rem] flex flex-col items-center justify-end gap-space-sm text-center">
+                    <details id="episode-picker" class="fold" open>
+                        <summary class="fold-summary">
+                            <span class="material-symbols-outlined text-[18px]">add_link</span>
+                            <span>Open an episode</span>
+                        </summary>
+                        <div class="flex flex-col gap-space-sm pt-space-sm">
+                            <!-- iPhone: the Podcasts app's downloads can't be opened here, so its share link is used -->
+                            <form id="link-form" class="flex flex-col gap-space-xs">
+                                <label for="link-input" class="field-label">Podcast link</label>
+                                <div class="flex gap-space-xs">
+                                    <input id="link-input" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link from Podcasts" class="field flex-1 min-w-0" />
+                                    <button id="link-paste-btn" type="button" class="chip-btn">Paste</button>
+                                    <button id="link-go-btn" type="submit" class="chip-btn chip-primary">Open</button>
+                                </div>
+                                <!-- Fixed height, so progress text never moves anything -->
+                                <p id="link-status" class="text-[11px] text-on-surface-variant leading-snug h-[1.4em] truncate"></p>
+                                <div id="link-progress" class="progress-track hidden"><div id="link-progress-bar" class="progress-fill"></div></div>
+                                <div id="link-results" class="flex flex-col gap-space-xs max-h-[40vh] overflow-y-auto"></div>
+                            </form>
+                            <div id="file-buttons" class="grid grid-cols-2 gap-space-xs">
+                                <label id="folder-button" class="chip-btn justify-center">
+                                    <span class="material-symbols-outlined text-[18px]">folder_open</span>Podcasts folder
+                                    <input id="folder-input" type="file" webkitdirectory multiple class="hidden" />
+                                </label>
+                                <label class="chip-btn chip-secondary justify-center">
+                                    <span class="material-symbols-outlined text-[18px]">audio_file</span>One file
+                                    <input id="file-input" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" class="hidden" />
+                                </label>
+                            </div>
+                            <details id="podcast-help" class="fold fold-inner">
+                                <summary class="fold-summary text-on-surface-variant">
+                                    <span class="material-symbols-outlined text-[18px]">help</span>
+                                    <span>Where are my podcasts?</span>
+                                </summary>
+                                <div class="pt-space-xs flex flex-col gap-space-xs text-body-sm text-on-surface-variant leading-snug">
+                                    <p class="font-bold text-on-surface">On iPhone</p>
+                                    <ol class="list-decimal pl-5 flex flex-col gap-1">
+                                        <li>In Podcasts, press and hold the episode (or tap <strong class="text-on-surface">•••</strong>), tap <strong class="text-on-surface">Share</strong>, then <strong class="text-on-surface">Copy Link</strong>.</li>
+                                        <li>Come back here and tap <strong class="text-on-surface">Paste</strong>. The episode is fetched from the show's public feed.</li>
+                                        <li>A show's link lists its recent episodes; tap one to open it.</li>
+                                    </ol>
+                                    <p>An audio file in the Files app opens with <strong class="text-on-surface">One file</strong>. Subscriber-only episodes have no public audio.</p>
+                                    <details class="pt-1">
+                                        <summary class="cursor-pointer text-label-md text-secondary">On a Mac</summary>
+                                        <div class="flex flex-col gap-space-xs pt-space-xs">
+                                            <ol class="list-decimal pl-5 flex flex-col gap-1">
+                                                <li>Download the episode in the Podcasts app on this Mac.</li>
+                                                <li>Click <strong class="text-on-surface">One file</strong>, then in the sidebar under <strong class="text-on-surface">Media</strong> click <strong class="text-on-surface">Music</strong> → <strong class="text-on-surface">Podcasts</strong> and the show.</li>
+                                                <li>Choose the episode and click <strong class="text-on-surface">Open</strong>.</li>
+                                            </ol>
+                                            <p>To list all downloaded episodes, click <strong class="text-on-surface">Podcasts folder</strong>, press <strong class="text-on-surface">Cmd+Shift+G</strong> and paste this path:</p>
+                                            <code id="podcasts-path" class="p-2 rounded-lg bg-surface-container-lowest text-[11px] text-on-surface break-all">~/Library/Group Containers/243LU875E5.groups.com.apple.podcasts/Library/Cache</code>
+                                            <button id="copy-path-btn" class="self-start text-secondary font-bold text-label-md cursor-pointer" type="button">Copy this path</button>
+                                        </div>
+                                    </details>
+                                </div>
+                            </details>
+                            <p id="episode-empty" class="text-body-sm text-on-surface-variant">No episodes opened yet.</p>
+                            <div id="episode-list" class="flex flex-col gap-space-xs max-h-[40vh] overflow-y-auto"></div>
+                        </div>
+                    </details>
+                </section>
+
+                <!-- Settings -->
+                <section class="study-card">
+                    <details id="settings-panel" class="fold">
+                        <summary class="fold-summary">
+                            <span class="material-symbols-outlined text-[18px]">tune</span>
+                            <span>Settings</span>
+                            <span id="settings-summary" class="ml-auto text-[11px] text-on-surface-variant normal-case tracking-normal truncate"></span>
+                        </summary>
+                        <div class="flex flex-col gap-space-sm pt-space-sm">
+                            <label class="flex flex-col gap-1">
+                                <span class="field-label">Translate into</span>
+                                <select id="target-lang-select" class="field"></select>
+                            </label>
+
+                            <div class="flex flex-col gap-1">
+                                <span class="field-label">Subtitle mode</span>
+                                <div class="seg grid-cols-2" role="radiogroup" aria-label="Subtitle mode">
+                                    <button class="btn-mode-pill" type="button" role="radio" data-mode="prepared">Prepared</button>
+                                    <button class="btn-mode-pill" type="button" role="radio" data-mode="live">Live</button>
+                                </div>
+                                <p id="mode-hint" class="text-[11px] text-on-surface-variant leading-snug"></p>
+                            </div>
+
+                            <div id="prepared-models" class="grid grid-cols-1 gap-space-sm">
+                                <label class="flex flex-col gap-1">
+                                    <span class="field-label">Transcription</span>
+                                    <select id="whisper-model-select" class="field"></select>
+                                </label>
+                                <label class="flex flex-col gap-1">
+                                    <span class="field-label">Translation</span>
+                                    <select id="translation-model-select" class="field"></select>
+                                </label>
+                            </div>
+
+                            <div class="flex flex-col gap-1">
+                                <span class="field-label">Text size</span>
+                                <div class="seg grid-cols-3" role="radiogroup" aria-label="Subtitle text size">
+                                    <button class="btn-focus-pill" type="button" data-focus="equal">Same</button>
+                                    <button class="btn-focus-pill" type="button" data-focus="original">Original</button>
+                                    <button class="btn-focus-pill" type="button" data-focus="translation">Translation</button>
+                                </div>
+                            </div>
+
+                            <details id="api-keys" class="fold fold-inner">
+                                <summary class="fold-summary">
+                                    <span class="material-symbols-outlined text-[18px]">key</span>
+                                    <span>API keys</span>
+                                    <span id="keys-badge" class="ml-auto text-[11px] normal-case tracking-normal"></span>
+                                </summary>
+                                <div class="pt-space-xs flex flex-col gap-space-xs text-body-sm text-on-surface-variant leading-snug">
+                                    <p>Only the Gemini key is needed. A Groq key is optional and makes transcription much faster. Keys stay on this device and are sent only to Groq and Google.</p>
+                                    <label for="groq-key-input" class="field-label">Groq API key (optional) · <a class="underline text-secondary normal-case" href="https://console.groq.com/keys" target="_blank" rel="noopener">get one</a></label>
+                                    <input id="groq-key-input" type="password" autocomplete="off" placeholder="Paste your Groq key" class="field" />
+                                    <label for="gemini-key-input" class="field-label">Gemini API key · <a class="underline text-secondary normal-case" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">get one</a></label>
+                                    <input id="gemini-key-input" type="password" autocomplete="off" placeholder="Paste your Gemini key" class="field" />
+                                    <p class="text-[11px]">The Gemini key is shared with the Live page.</p>
+                                    <button id="save-keys-btn" class="chip-btn chip-primary self-start" type="button">Save keys</button>
+                                </div>
+                            </details>
+                        </div>
+                    </details>
+                </section>
+            </aside>
+
+            <!-- RIGHT: what is being said now, and the script -->
+            <section class="lg:col-span-8 flex flex-col gap-space-md w-full min-w-0">
+
+                <!-- Now: the current sentence in both languages -->
+                <div class="stage">
+                    <div class="stage-lines">
                         <div id="sub-original-block" class="sub-block flex flex-col gap-0.5">
                             <p id="sub-original-prev" class="sub-prev"></p>
                             <p id="sub-original" class="sub-current"></p>
                         </div>
-                        <div id="sub-translation-block" class="sub-block flex flex-col gap-0.5">
+                        <div id="sub-translation-block" class="sub-block sub-translation flex flex-col gap-0.5">
                             <p id="sub-translation-prev" class="sub-prev"></p>
-                            <p id="sub-translation" class="sub-current"></p>
+                            <p id="sub-translation" class="sub-current tr-text"></p>
                         </div>
+                        <p id="stage-placeholder" class="stage-placeholder">Open an episode, then press play.</p>
                     </div>
-                    <!-- Fixed heights, so changing status text never moves the transcript below -->
-                    <p id="sub-status" class="text-label-sm text-on-surface-variant h-[3.2em] line-clamp-2 overflow-hidden">Press play to start subtitles. They follow the audio a few seconds behind.</p>
-                    <p id="processing-time" class="text-label-sm text-secondary h-[3.2em] line-clamp-2 overflow-hidden"></p>
+                    <!-- Fixed heights, so changing status text never moves the page -->
+                    <div class="stage-status">
+                        <span id="status-dot" class="status-dot"></span>
+                        <p id="sub-status" class="flex-1 min-w-0 truncate">Press play to start subtitles.</p>
+                    </div>
+                    <p id="processing-time" class="stage-speed"></p>
+                    <div id="prepare-progress" class="progress-track"><div id="prepare-progress-bar" class="progress-fill"></div></div>
                 </div>
 
+                <!-- Script -->
                 <div class="flex flex-col gap-space-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-space-xs">
-                        <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Transcript</span>
-                        <div class="flex items-center gap-space-xs">
-                            <button id="btn-copy-log" class="py-1.5 px-space-sm rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-label-sm cursor-pointer" type="button">Copy</button>
-                            <button id="btn-export-md" class="py-1.5 px-space-sm rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-label-sm cursor-pointer" type="button">Download .md</button>
-                            <button id="btn-clear-log" class="py-1.5 px-space-sm rounded-full bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-sm text-label-sm cursor-pointer" type="button">Clear</button>
+                    <div class="flex items-center justify-between gap-space-xs">
+                        <span class="font-headline-sm text-body-md font-semibold">Script</span>
+                        <div class="flex items-center gap-1">
+                            <button id="study-follow" type="button" class="toggle-chip" aria-pressed="true" title="Keep the current line in view">
+                                <span class="material-symbols-outlined text-[18px]">my_location</span><span class="hidden sm:inline">Follow</span>
+                            </button>
+                            <button id="study-hide" type="button" class="toggle-chip" aria-pressed="false" title="Hide translations until tapped">
+                                <span class="material-symbols-outlined text-[18px]">visibility_off</span><span class="hidden sm:inline">Hide</span>
+                            </button>
+                            <button id="study-saved" type="button" class="toggle-chip" aria-pressed="false" title="Show saved lines only">
+                                <span class="material-symbols-outlined text-[18px]">bookmark</span><span id="saved-count" class="text-[11px]"></span>
+                            </button>
+                            <details class="more-menu">
+                                <summary class="toggle-chip" aria-label="More"><span class="material-symbols-outlined text-[18px]">more_horiz</span></summary>
+                                <div class="more-menu-panel">
+                                    <button id="btn-copy-log" type="button"><span class="material-symbols-outlined text-[18px]">content_copy</span>Copy script</button>
+                                    <button id="btn-export-md" type="button"><span class="material-symbols-outlined text-[18px]">download</span>Download .md</button>
+                                    <button id="btn-clear-log" type="button"><span class="material-symbols-outlined text-[18px]">restart_alt</span>Prepare again</button>
+                                </div>
+                            </details>
                         </div>
                     </div>
-                    <p id="transcript-empty" class="p-space-lg rounded-xl bg-surface-container-low/60 border border-white/[0.04] text-center font-body-sm text-body-sm text-on-surface-variant">
-                        Each sentence appears here with its time in the episode.
-                    </p>
-                    <div id="transcript-rows" class="flex flex-col gap-1 [overflow-anchor:none]"></div>
+                    <div id="transcript-empty" class="script-empty">
+                        <div class="skeleton-line w-11/12"></div>
+                        <div class="skeleton-line w-8/12"></div>
+                        <div class="skeleton-line w-10/12"></div>
+                        <p class="pt-space-xs">Each sentence appears here with its translation. Tap a line to hear it again.</p>
+                    </div>
+                    <div id="transcript-rows" class="flex flex-col gap-1.5 [overflow-anchor:none]"></div>
                 </div>
             </section>
         </div>
     </main>
 
+    <!-- PLAYER DOCK: always at the bottom, thumb-sized controls for studying -->
+    <div class="dock">
+        <audio id="episode-audio" preload="metadata" playsinline class="hidden"></audio>
+        <div class="dock-inner">
+            <div class="flex items-center gap-space-sm">
+                <span id="dock-time" class="dock-time">0:00</span>
+                <input id="dock-progress" type="range" min="0" max="0" step="0.1" value="0" class="dock-progress" aria-label="Position in episode" />
+                <span id="dock-duration" class="dock-time text-right">0:00</span>
+            </div>
+            <div class="dock-controls">
+                <button id="dock-speed" type="button" class="dock-small" aria-label="Playback speed">1×</button>
+                <button id="dock-prev" type="button" class="dock-btn" aria-label="Previous line"><span class="material-symbols-outlined">skip_previous</span></button>
+                <button id="dock-repeat" type="button" class="dock-btn" aria-label="Replay this line"><span class="material-symbols-outlined">replay</span></button>
+                <button id="dock-play" type="button" class="dock-play" aria-label="Play"><span id="dock-play-icon" class="material-symbols-outlined">play_arrow</span></button>
+                <button id="dock-next" type="button" class="dock-btn" aria-label="Next line"><span class="material-symbols-outlined">skip_next</span></button>
+                <button id="dock-loop" type="button" class="dock-btn" aria-pressed="false" aria-label="Loop this line"><span class="material-symbols-outlined">repeat_one</span></button>
+                <button id="dock-autopause" type="button" class="dock-small" aria-pressed="false" aria-label="Pause after each line" title="Pause after each line"><span class="material-symbols-outlined text-[18px]">pause_presentation</span></button>
+            </div>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFICATIONS -->
-    <div id="toast-container" class="fixed bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed top-20 right-4 sm:right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script type="module" src="js/podcast.js"></script>
 </body>

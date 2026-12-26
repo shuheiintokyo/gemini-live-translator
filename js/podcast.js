@@ -6,6 +6,7 @@ import { decodeEpisode } from './episode-audio.js';
 import { AUTO_TRANSLATION, FileSubtitlePipeline, TRANSLATION_MODELS, WHISPER_MODELS } from './file-subtitles.js';
 import { deleteSavedSubtitles, loadSavedSubtitles, saveSubtitles, subtitleCacheKey } from './subtitle-cache.js';
 import { downloadEpisode, resolveEpisodeLink } from './episode-link.js';
+import { loadLastEpisode, saveLastEpisode } from './episode-store.js';
 
 // Live Translate transcribes and translates continuously, which suits long talk
 const SUBTITLE_MODEL = LIVE_MODELS.find(m => m.isTranslateModel);
@@ -19,7 +20,7 @@ const CUE_HOLD_SECONDS = 6;
 const START_BUFFER_SECONDS = 8;
 const STALL_BUFFER_SECONDS = 1.5;
 // After playback had to stop, it waits for more, so it doesn't stop again moments later
-const RESUME_BUFFER_SECONDS = 30;
+const RESUME_BUFFER_SECONDS = 15;
 // Long sentences are cut into subtitle-sized lines, about two TV lines each
 // (TV styles use roughly 42 Latin characters per line, fewer for Chinese or Japanese)
 const MAX_LINE_LENGTH = { spaced: 84, unspaced: 32 };
@@ -155,8 +156,11 @@ async function openLinkEpisode(episode, show) {
     $('link-go-btn').disabled = true;
     try {
         setLinkStatus(`Getting "${episode.title}"…`);
+        $('link-progress').classList.remove('hidden');
+        $('link-progress-bar').style.width = '2%';
         const file = await downloadEpisode(episode, (received, total) => {
             const mb = (received / 1048576).toFixed(1);
+            if (total) $('link-progress-bar').style.width = `${Math.max(2, Math.round((received / total) * 100))}%`;
             setLinkStatus(total
                 ? `Getting the episode… ${Math.round((received / total) * 100)}% (${mb} of ${(total / 1048576).toFixed(1)} MB)`
                 : `Getting the episode… ${mb} MB`);
@@ -171,6 +175,7 @@ async function openLinkEpisode(episode, show) {
     } finally {
         state.isFetchingLink = false;
         $('link-go-btn').disabled = false;
+        $('link-progress').classList.add('hidden');
     }
 }
 
@@ -265,8 +270,14 @@ function selectEpisode(episode) {
     state.episodeName = episode.title;
     audioEl.src = state.currentUrl;
     $('episode-title').textContent = episode.title;
-    $('episode-show').textContent = episode.show;
+    $('episode-show').textContent = episode.show || '';
+    $('episode-picker').open = false;
+    $('stage-placeholder').textContent = 'Press play. The first lines are being prepared.';
+    applySpeed();
+    setMediaSession(episode);
     clearTranscript();
+    // Kept on this device, so a reload opens it again without downloading
+    if (!episode.restored) saveLastEpisode(episode).catch(err => console.warn('Episode not kept:', err));
     // Preparing starts straight away, so the first lines are ready by the time you press play
     if (state.mode === 'prepared') startPrepared();
     else setStatus('Press play to start subtitles. They follow the audio a few seconds behind.');
@@ -277,6 +288,8 @@ function selectEpisode(episode) {
 // -----------------------------------------------------------------------------
 function setStatus(text) {
     $('sub-status').textContent = text;
+    const working = /…|Getting|Reading|listening|Transcribing|Translating|ready as soon|starts as soon/i.test(text);
+    $('status-dot').className = `status-dot ${working ? 'is-working' : state.cues.length ? 'is-ready' : ''}`;
 }
 
 function formatTime(seconds) {
@@ -316,10 +329,10 @@ function addLine(kind, text, time) {
     state.lines.push({ kind, text, time });
     const row = document.createElement('div');
     row.className = kind === 'original'
-        ? 'grid grid-cols-[3.5rem_1fr] gap-space-sm px-space-sm pt-space-sm text-body-sm text-on-surface-variant'
-        : 'grid grid-cols-[3.5rem_1fr] gap-space-sm px-space-sm pb-space-sm text-body-md text-on-surface border-b border-white/[0.04]';
+        ? 'grid grid-cols-[3rem_1fr] gap-2.5 px-3 pt-3 cue-original'
+        : 'grid grid-cols-[3rem_1fr] gap-2.5 px-3 pb-3 cue-translation tr-text border-b border-white/[0.04]';
     const timeEl = document.createElement('span');
-    timeEl.className = 'font-telemetry-data text-[11px] text-outline pt-0.5';
+    timeEl.className = 'cue-time';
     timeEl.textContent = kind === 'original' ? formatTime(time) : '';
     const textEl = document.createElement('span');
     textEl.textContent = text;
@@ -351,7 +364,7 @@ function applyFocus() {
         const isSelected = btn.getAttribute('data-focus') === state.focus;
         btn.setAttribute('aria-checked', String(isSelected));
         btn.setAttribute('role', 'radio');
-        btn.className = `btn-focus-pill px-3 py-1 rounded-lg text-label-sm transition-all cursor-pointer ${isSelected
+        btn.className = `btn-focus-pill px-3 py-2 rounded-lg text-label-sm transition-all cursor-pointer ${isSelected
             ? 'bg-primary-container text-on-primary-container font-bold'
             : 'text-on-surface-variant hover:text-on-surface'}`;
     });
@@ -393,6 +406,11 @@ function clearTranscript() {
     $('transcript-rows').innerHTML = '';
     $('transcript-empty').classList.remove('hidden');
     ['sub-original', 'sub-original-prev', 'sub-translation', 'sub-translation-prev'].forEach(id => { $(id).textContent = ''; });
+    document.querySelector('.stage')?.classList.remove('has-line');
+    study.lastIndex = null;
+    study.loopCue = null;
+    updateStudyButtons();
+    updateSavedCount();
 }
 
 // Keeps the screen on while subtitles run, since a sleeping phone stops the audio.
@@ -551,6 +569,8 @@ function renderPreparedAt(seconds, force = false) {
 
     // Same roll-up look as Live: the line before stays above, faded
     const previous = state.cues[isActive ? index - 1 : index];
+    $('sub-translation').classList.remove('revealed');
+    document.querySelector('.stage').classList.toggle('has-line', Boolean(isActive || previous));
     setText($('sub-original'), isActive ? cue.original : '');
     setText($('sub-translation'), isActive ? cue.translation : '');
     setText($('sub-original-prev'), previous ? previous.original : '');
@@ -559,32 +579,50 @@ function renderPreparedAt(seconds, force = false) {
     // Only the old and new highlighted rows change
     const row = isActive ? $('transcript-rows').querySelector(`[data-cue="${cue.id}"]`) : null;
     if (state.highlightedRow !== row) {
-        state.highlightedRow?.classList.remove('bg-primary-container/20');
-        row?.classList.add('bg-primary-container/20');
+        state.highlightedRow?.classList.remove('is-active');
+        row?.classList.add('is-active');
         state.highlightedRow = row;
+        followRow(row);
     }
 }
 
 function createCueRow(cue) {
     // Tapping a line jumps the episode there, which helps when studying a sentence
-    const row = document.createElement('button');
-    row.type = 'button';
+    const row = document.createElement('div');
     row.dataset.cue = String(cue.id);
-    row.className = 'grid grid-cols-[3.5rem_1fr] gap-space-sm p-space-sm text-left rounded-lg border-b border-white/[0.04] hover:bg-surface-container-high/60 cursor-pointer';
+    row.className = `cue-row${isSaved(cue) ? ' is-saved' : ''}`;
+    row.setAttribute('role', 'button');
+    row.tabIndex = 0;
     const timeEl = document.createElement('span');
-    timeEl.className = 'font-telemetry-data text-[11px] text-outline pt-0.5';
+    timeEl.className = 'cue-time';
     timeEl.textContent = formatTime(cue.start);
     const textEl = document.createElement('span');
-    textEl.className = 'flex flex-col gap-0.5';
+    textEl.className = 'flex flex-col min-w-0';
     const original = document.createElement('span');
-    original.className = 'text-body-sm text-on-surface-variant';
+    original.className = 'cue-original';
     original.textContent = cue.original;
     const translation = document.createElement('span');
-    translation.className = 'text-body-md text-on-surface';
+    translation.className = 'cue-translation tr-text';
     translation.textContent = cue.translation;
     textEl.append(original, translation);
-    row.append(timeEl, textEl);
-    row.addEventListener('click', () => { audioEl.currentTime = cue.start; });
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'cue-save';
+    save.setAttribute('aria-label', 'Save this line');
+    save.innerHTML = '<span class="material-symbols-outlined text-[20px]">bookmark</span>';
+    save.addEventListener('click', (event) => {
+        event.stopPropagation();
+        row.classList.toggle('is-saved', toggleSaved(cue));
+    });
+    row.append(timeEl, textEl, save);
+    row.addEventListener('click', (event) => {
+        // With translations hidden, the first tap on one shows it instead of jumping
+        if (document.body.classList.contains('hide-tr') && event.target === translation && !translation.classList.contains('revealed')) {
+            translation.classList.add('revealed');
+            return;
+        }
+        seekToCue(cue);
+    });
     return row;
 }
 
@@ -628,6 +666,7 @@ function followPlayhead() {
         return;
     }
     renderPreparedAt(audioEl.currentTime);
+    studyTick();
     requestAnimationFrame(followPlayhead);
 }
 
@@ -712,6 +751,291 @@ function downloadTranscript() {
 }
 
 // -----------------------------------------------------------------------------
+// Study controls: line by line, replay, loop, speed, saved lines, follow
+// -----------------------------------------------------------------------------
+const SPEEDS = [0.75, 0.9, 1, 1.25, 1.5];
+const study = {
+    speed: SPEEDS.includes(Number(localStorage.getItem('podcast_speed'))) ? Number(localStorage.getItem('podcast_speed')) : 1,
+    follow: localStorage.getItem('podcast_follow') !== 'off',
+    hideTranslation: localStorage.getItem('podcast_hide_translation') === 'on',
+    autoPause: localStorage.getItem('podcast_auto_pause') === 'on',
+    savedOnly: false,
+    loopCue: null,
+    lastIndex: null,
+    lastUserScroll: 0,
+    dragging: false
+};
+
+function applySpeed() {
+    audioEl.defaultPlaybackRate = study.speed;
+    audioEl.playbackRate = study.speed;
+    audioEl.preservesPitch = true;
+    $('dock-speed').textContent = `${study.speed}×`;
+}
+
+function cycleSpeed() {
+    study.speed = SPEEDS[(SPEEDS.indexOf(study.speed) + 1) % SPEEDS.length];
+    localStorage.setItem('podcast_speed', String(study.speed));
+    applySpeed();
+}
+
+function seekToCue(cue) {
+    if (!cue) return;
+    if (study.loopCue && study.loopCue !== cue) study.loopCue = cue;
+    audioEl.currentTime = Math.max(0, cue.start - 0.05);
+    study.lastIndex = state.cues.indexOf(cue);
+    if (audioEl.paused) audioEl.play().catch(() => {});
+    updateStudyButtons();
+}
+
+function currentCue() {
+    return state.cues[cueIndexAt(audioEl.currentTime + 0.05)] || null;
+}
+
+function previousLine() {
+    const index = cueIndexAt(audioEl.currentTime + 0.05);
+    const cue = state.cues[index];
+    // Early in a line, back goes to the line before; later, to this line's start
+    const target = cue && audioEl.currentTime - cue.start > 1.5 ? cue : state.cues[Math.max(0, index - 1)];
+    if (target) seekToCue(target);
+    else audioEl.currentTime = Math.max(0, audioEl.currentTime - 5);
+}
+
+function nextLine() {
+    const next = state.cues[cueIndexAt(audioEl.currentTime + 0.05) + 1];
+    if (next) seekToCue(next);
+    else audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + 5);
+}
+
+function replayLine() {
+    const cue = currentCue();
+    if (cue) seekToCue(cue);
+    else audioEl.currentTime = Math.max(0, audioEl.currentTime - 5);
+}
+
+function toggleLoop() {
+    study.loopCue = study.loopCue ? null : currentCue();
+    if (study.loopCue && audioEl.paused) seekToCue(study.loopCue);
+    updateStudyButtons();
+}
+
+// Runs as the episode plays: keeps a looped line going, or pauses after each line
+function studyTick() {
+    if (state.mode !== 'prepared' || audioEl.paused || !state.cues.length) return;
+    const t = audioEl.currentTime;
+    if (study.loopCue) {
+        const index = state.cues.indexOf(study.loopCue);
+        const next = state.cues[index + 1];
+        const end = Math.max(study.loopCue.end || 0, next ? Math.min(next.start, study.loopCue.start + 30) : 0) || study.loopCue.start + 5;
+        if (t >= end || t < study.loopCue.start - 1) audioEl.currentTime = study.loopCue.start;
+        return;
+    }
+    const index = cueIndexAt(t);
+    if (study.autoPause && study.lastIndex !== null && index === study.lastIndex + 1) {
+        audioEl.pause();
+        audioEl.currentTime = state.cues[index].start;
+    }
+    study.lastIndex = index;
+}
+
+function updateStudyButtons() {
+    $('dock-loop').setAttribute('aria-pressed', String(Boolean(study.loopCue)));
+    $('dock-autopause').setAttribute('aria-pressed', String(study.autoPause));
+    $('study-follow').setAttribute('aria-pressed', String(study.follow));
+    $('study-hide').setAttribute('aria-pressed', String(study.hideTranslation));
+    $('study-saved').setAttribute('aria-pressed', String(study.savedOnly));
+    document.body.classList.toggle('hide-tr', study.hideTranslation);
+    $('transcript-rows').classList.toggle('saved-only', study.savedOnly);
+}
+
+// Keeps the line being spoken in view, unless you scrolled away in the last few seconds
+function followRow(row) {
+    if (!row || !study.follow || Date.now() - study.lastUserScroll < 6000) return;
+    const rect = row.getBoundingClientRect();
+    const dockTop = window.innerHeight - document.querySelector('.dock').offsetHeight;
+    if (rect.top > 80 && rect.bottom < dockTop - 40) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// Saved lines are kept on this device per episode, by their time in the episode
+function savedKey() {
+    const file = state.episodeFile;
+    return file ? `${file.name}|${file.size}` : '';
+}
+
+function savedTimes() {
+    try {
+        return JSON.parse(localStorage.getItem('podcast_saved_lines') || '{}')[savedKey()] || [];
+    } catch {
+        return [];
+    }
+}
+
+function isSaved(cue) {
+    return savedTimes().includes(Number(cue.start.toFixed(1)));
+}
+
+function toggleSaved(cue) {
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem('podcast_saved_lines') || '{}'); } catch { /* starts fresh */ }
+    const time = Number(cue.start.toFixed(1));
+    const list = new Set(all[savedKey()] || []);
+    const saved = !list.has(time);
+    if (saved) list.add(time); else list.delete(time);
+    all[savedKey()] = [...list];
+    localStorage.setItem('podcast_saved_lines', JSON.stringify(all));
+    updateSavedCount();
+    return saved;
+}
+
+function updateSavedCount() {
+    const count = savedTimes().length;
+    $('saved-count').textContent = count ? String(count) : '';
+}
+
+// The dock follows the player; it is checked twice a second, which also catches buffering
+function updateDock() {
+    const duration = Number.isFinite(audioEl.duration) ? audioEl.duration : 0;
+    if (!study.dragging) {
+        $('dock-progress').max = String(duration || 0);
+        $('dock-progress').value = String(audioEl.currentTime || 0);
+    }
+    $('dock-time').textContent = formatTime(study.dragging ? Number($('dock-progress').value) : audioEl.currentTime || 0);
+    $('dock-duration').textContent = formatTime(duration);
+    const waiting = state.isBuffering && audioEl.paused;
+    $('dock-play').classList.toggle('is-waiting', waiting);
+    $('dock-play-icon').textContent = waiting ? 'hourglass_top' : audioEl.paused ? 'play_arrow' : 'pause';
+    $('dock-play').setAttribute('aria-label', audioEl.paused ? 'Play' : 'Pause');
+
+    const preparer = state.preparer;
+    const bar = $('prepare-progress-bar');
+    if (state.mode === 'prepared' && preparer?.duration) {
+        const done = preparer.ranges.reduce((sum, [a, b]) => sum + (b - a), 0);
+        bar.style.width = `${Math.min(100, Math.round((done / preparer.duration) * 100))}%`;
+    } else if (!preparer) {
+        bar.style.width = '0';
+    }
+}
+
+function setMediaSession(episode) {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: episode.title, artist: episode.show || 'Podcast Study' });
+    // The lock screen's skip buttons move by line
+    try {
+        navigator.mediaSession.setActionHandler('previoustrack', previousLine);
+        navigator.mediaSession.setActionHandler('nexttrack', nextLine);
+    } catch { /* not every browser has these */ }
+}
+
+function updateSettingsSummary() {
+    const keys = state.apiKey ? (state.groqKey ? 'Gemini + Groq' : 'Gemini') : 'no key';
+    $('settings-summary').textContent = `${state.targetLang.flag} ${state.targetLang.name} · ${state.mode === 'prepared' ? 'Prepared' : 'Live'} · ${keys}`;
+    $('keys-badge').innerHTML = state.apiKey
+        ? '<span class="text-[#7ee2a8]">Saved</span>'
+        : '<span class="text-error">Needed</span>';
+}
+
+function setupStudy() {
+    applySpeed();
+    updateStudyButtons();
+    updateSavedCount();
+    updateSettingsSummary();
+    $('dock-play').addEventListener('click', () => {
+        if (audioEl.paused) {
+            if (!audioEl.src) {
+                $('episode-picker').open = true;
+                $('link-input').focus();
+                return;
+            }
+            audioEl.play().catch(() => {});
+        } else {
+            // A pause by hand also stops waiting for subtitles
+            state.isBuffering = false;
+            clearInterval(state.bufferTimer);
+            audioEl.pause();
+        }
+    });
+    $('dock-prev').addEventListener('click', previousLine);
+    $('dock-next').addEventListener('click', nextLine);
+    $('dock-repeat').addEventListener('click', replayLine);
+    $('dock-loop').addEventListener('click', toggleLoop);
+    $('dock-speed').addEventListener('click', cycleSpeed);
+    $('dock-autopause').addEventListener('click', () => {
+        study.autoPause = !study.autoPause;
+        localStorage.setItem('podcast_auto_pause', study.autoPause ? 'on' : 'off');
+        study.lastIndex = cueIndexAt(audioEl.currentTime);
+        updateStudyButtons();
+        showToast(study.autoPause ? 'Pauses after each line' : 'Plays straight through', 'info', 'pause_presentation');
+    });
+    $('study-follow').addEventListener('click', () => {
+        study.follow = !study.follow;
+        localStorage.setItem('podcast_follow', study.follow ? 'on' : 'off');
+        study.lastUserScroll = 0;
+        updateStudyButtons();
+        followRow(state.highlightedRow);
+    });
+    $('study-hide').addEventListener('click', () => {
+        study.hideTranslation = !study.hideTranslation;
+        localStorage.setItem('podcast_hide_translation', study.hideTranslation ? 'on' : 'off');
+        document.querySelectorAll('.tr-text.revealed').forEach(el => el.classList.remove('revealed'));
+        updateStudyButtons();
+    });
+    $('study-saved').addEventListener('click', () => {
+        study.savedOnly = !study.savedOnly;
+        updateStudyButtons();
+    });
+    // With translations hidden, tapping the subtitle shows it
+    $('sub-translation-block').addEventListener('click', () => $('sub-translation').classList.add('revealed'));
+
+    const progress = $('dock-progress');
+    progress.addEventListener('input', () => { study.dragging = true; updateDock(); });
+    progress.addEventListener('change', () => {
+        study.dragging = false;
+        audioEl.currentTime = Number(progress.value);
+    });
+    audioEl.addEventListener('loadedmetadata', () => { applySpeed(); updateDock(); });
+    ['play', 'pause', 'timeupdate', 'durationchange'].forEach(type => audioEl.addEventListener(type, updateDock));
+    setInterval(updateDock, 500);
+
+    // A scroll by hand pauses following for a few seconds
+    ['touchmove', 'wheel'].forEach(type => window.addEventListener(type, () => { study.lastUserScroll = Date.now(); }, { passive: true }));
+
+    $('open-settings').addEventListener('click', () => {
+        const panel = $('settings-panel');
+        panel.open = !panel.open;
+        if (panel.open) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    // The menu closes after a choice
+    document.querySelectorAll('.more-menu-panel button').forEach(btn => btn.addEventListener('click', () => btn.closest('details').open = false));
+
+    // Space, arrows and R for studying on a Mac
+    document.addEventListener('keydown', (event) => {
+        if (event.target.closest('input, select, textarea')) return;
+        if (event.code === 'Space') { event.preventDefault(); $('dock-play').click(); }
+        else if (event.key === 'ArrowLeft') previousLine();
+        else if (event.key === 'ArrowRight') nextLine();
+        else if (event.key === 'r' || event.key === 'R') replayLine();
+        else if (event.key === 'l' || event.key === 'L') toggleLoop();
+    });
+}
+
+// The episode opened last time comes back after a reload, without downloading again
+async function restoreLastEpisode() {
+    if (state.episodes.length) return;
+    try {
+        const episode = await loadLastEpisode();
+        if (!episode || state.episodes.length) return;
+        episode.restored = true;
+        state.episodes = [episode];
+        renderEpisodes();
+        selectEpisode(episode);
+        setStatus('Reopened your last episode. Press play to continue.');
+    } catch (err) {
+        console.warn('Last episode not reopened:', err);
+    }
+}
+
+// -----------------------------------------------------------------------------
 // Initialization
 // -----------------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
@@ -721,6 +1045,7 @@ document.addEventListener('DOMContentLoaded', () => {
     select.addEventListener('change', () => {
         state.targetLang = getLanguageByCode(select.value);
         localStorage.setItem('gemini_podcast_lang', state.targetLang.code);
+        updateSettingsSummary();
         if (state.mode === 'prepared') startPrepared();
         else if (isSessionActive()) startSubtitles();
     });
@@ -793,11 +1118,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // Screen redraws slow down or stop when the window isn't in front, but the player's
     // time updates keep coming, so they move the subtitles along too
     audioEl.addEventListener('timeupdate', () => {
-        if (state.mode === 'prepared') renderPreparedAt(audioEl.currentTime);
+        if (state.mode === 'prepared') {
+            renderPreparedAt(audioEl.currentTime);
+            studyTick();
+        }
     });
     audioEl.addEventListener('seeked', () => {
         if (state.mode !== 'prepared') return;
         renderPreparedAt(audioEl.currentTime, true);
+        study.lastIndex = cueIndexAt(audioEl.currentTime);
         resumeIfBuffered();
     });
     audioEl.addEventListener('ended', () => { if (state.mode === 'live') stopSubtitles(); });
@@ -821,6 +1150,8 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => selectMode(btn.getAttribute('data-mode')));
     });
     applyMode();
+    setupStudy();
+    restoreLastEpisode();
 });
 
 function applyMode() {
@@ -829,10 +1160,11 @@ function applyMode() {
     document.querySelectorAll('.btn-mode-pill').forEach(btn => {
         const isSelected = btn.getAttribute('data-mode') === state.mode;
         btn.setAttribute('aria-checked', String(isSelected));
-        btn.className = `btn-mode-pill px-3 py-1 rounded-lg text-label-sm transition-all cursor-pointer ${isSelected
+        btn.className = `btn-mode-pill px-3 py-2 rounded-lg text-label-sm transition-all cursor-pointer ${isSelected
             ? 'bg-primary-container text-on-primary-container font-bold'
             : 'text-on-surface-variant hover:text-on-surface'}`;
     });
+    if ($('settings-summary')) updateSettingsSummary();
     // Without a Groq key, Gemini does the listening too, so the Whisper choice doesn't apply
     const whisperSelect = $('whisper-model-select');
     whisperSelect.disabled = !state.groqKey;

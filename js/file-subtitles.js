@@ -14,8 +14,8 @@ const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models
 // Fast first. Translating text needs little reasoning, so each uses its lowest thinking
 // level; if one is overloaded or out of free quota, the next one is tried
 export const TRANSLATION_MODELS = [
-    { id: 'gemini-3.6-flash', thinkingLevel: 'minimal', label: 'Gemini 3.6 Flash' },
     { id: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', label: 'Gemini 3.5 Flash-Lite · fastest' },
+    { id: 'gemini-3.6-flash', thinkingLevel: 'minimal', label: 'Gemini 3.6 Flash' },
     { id: 'gemini-3.8-flash', thinkingLevel: 'low', label: 'Gemini 3.8 Flash · newest' }
 ];
 // "auto" tries the models above in order; any other value uses only that model
@@ -32,7 +32,9 @@ const FIRST_PIECE_SECONDS = { min: 20, max: 30 };
 // Without Groq, Gemini both listens and translates, which takes about as long as the audio
 // itself. Shorter pieces, two at a time, keep it ahead of the player
 const GEMINI_PIECE_SECONDS = { min: 75, max: 100 };
-const GEMINI_PARALLEL = 2;
+const GEMINI_PARALLEL = 3;
+// The very first Gemini piece is short, so the first lines come back within seconds
+const GEMINI_FIRST_PIECE_SECONDS = { min: 10, max: 15 };
 // Groq's free tier allows about 20 transcriptions a minute, so pieces start at least this
 // far apart and the limit isn't hit in the first place
 const MIN_GAP_BETWEEN_PIECES_MS = 3200;
@@ -285,7 +287,7 @@ export class FileSubtitlePipeline {
 
             const startSample = Math.floor(start * SAMPLE_RATE);
             const continuesDone = [...this.ranges, ...this.pending].some(([, end]) => Math.abs(end - start) < 0.01);
-            const endSample = findQuietCut(samples, startSample, continuesDone ? longPiece : FIRST_PIECE_SECONDS);
+            const endSample = findQuietCut(samples, startSample, continuesDone ? longPiece : (this.groqKey ? FIRST_PIECE_SECONDS : GEMINI_FIRST_PIECE_SECONDS));
             const end = endSample / SAMPLE_RATE;
 
             const range = [start, end];
@@ -295,7 +297,7 @@ export class FileSubtitlePipeline {
                 if (!ok) failed = true;
             });
             // The next piece starts after a short gap, so the first lines come back first
-            await wait(parallel > 1 ? 1500 : 0);
+            await wait(parallel > 1 ? 800 : 0);
         }
     }
 
