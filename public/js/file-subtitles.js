@@ -31,7 +31,9 @@ const PIECE_SECONDS = { min: 200, max: 240 };
 const FIRST_PIECE_SECONDS = { min: 20, max: 30 };
 // Without Groq, Gemini both listens and translates, which takes about as long as the audio
 // itself. Shorter pieces, two at a time, keep it ahead of the player
-const GEMINI_PIECE_SECONDS = { min: 75, max: 100 };
+// About a minute each: Gemini's line timings drift over long clips, so shorter clips keep
+// the script in step with the audio
+const GEMINI_PIECE_SECONDS = { min: 45, max: 60 };
 const GEMINI_PARALLEL = 3;
 // The very first Gemini piece is short, so the first lines come back within seconds
 const GEMINI_FIRST_PIECE_SECONDS = { min: 10, max: 15 };
@@ -176,7 +178,7 @@ function spokenHint(spokenLanguage) {
 function buildListenPrompt(seconds, targetLanguage, spokenLanguage) {
     return `This is a ${Math.round(seconds)}-second clip from a podcast.${spokenHint(spokenLanguage)}
 Write down everything that is said, in the language it is spoken, as subtitle lines of one sentence or a short phrase each (about two TV subtitle lines at most).
-For each line give its start and end time in seconds from the start of this clip, as numbers with one decimal place, and translate it into ${targetLanguage}. Keep names, numbers and amounts exact.
+For each line give its start and end time in seconds from the start of this clip, as numbers with one decimal place: the moment the first word begins and the last word ends, as exactly as you can. Translate each line into ${targetLanguage}: "translation" must always be written in ${targetLanguage}, never in the spoken language or in another form of Chinese. Keep names, numbers and amounts exact.
 If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Mandarin, Jyutping with tone numbers for Cantonese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
 If nobody speaks, return an empty list. Speed matters more than polish: keep it quick and simple.
 Return only JSON in this shape: {"language": "<language spoken, in English>", "lines": [{"start": 0.0, "end": 3.2, "text": "<what was said>", "translation": "<translation>", "reading": "<pronunciation of the original line, only when asked for above>"}]}`;
@@ -229,6 +231,37 @@ async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, mode
         }
     }
     throw lastError;
+}
+
+// Whether a translation is written in the script its language uses (only checked for
+// languages whose script is easy to tell apart; others always pass)
+function looksLike(targetLanguage, text) {
+    if (!text.trim()) return false;
+    if (/Japanese/i.test(targetLanguage)) return /[\u3040-\u30ff]/.test(text) || !/[\u4e00-\u9fff]{3,}/.test(text);
+    if (/Korean/i.test(targetLanguage)) return /[\uac00-\ud7af]/.test(text);
+    if (/English|French|German|Spanish|Italian|Portuguese|Lithuanian/i.test(targetLanguage)) return !/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{3,}/.test(text);
+    return true;
+}
+
+// Gemini's start times can be a second or so off. A start is moved to where the voice
+// actually begins nearby: the quietest moment within a second before it, then the first
+// rise in loudness after that
+function snapToSpeechStart(samples, seconds) {
+    const frame = Math.round(SAMPLE_RATE * 0.03);
+    const at = Math.round(seconds * SAMPLE_RATE);
+    const from = Math.max(0, at - SAMPLE_RATE);
+    const to = Math.min(samples.length - frame, at + Math.round(SAMPLE_RATE * 0.6));
+    if (to <= from) return seconds;
+    const level = (i) => { let sum = 0; for (let j = i; j < i + frame; j += 4) sum += samples[j] * samples[j]; return sum; };
+    let quietest = from, quietLevel = Infinity;
+    for (let i = from; i < to; i += frame) {
+        const value = level(i);
+        if (value < quietLevel) { quietLevel = value; quietest = i; }
+    }
+    for (let i = quietest; i < to; i += frame) {
+        if (level(i) > quietLevel * 6 + 1e-6) return Math.max(0, (i - frame) / SAMPLE_RATE);
+    }
+    return seconds;
 }
 
 export class FileSubtitlePipeline {
@@ -392,9 +425,23 @@ export class FileSubtitlePipeline {
             readings = new Map(heard.lines.map((line, id) => [id, line.reading]));
         }
 
+        // A translation left in the wrong script (e.g. Chinese instead of Japanese) is
+        // translated again from the text, so the target language is always shown
+        const wrong = segments.map((segment, id) => ({ id, text: segment.text }))
+            .filter(line => line.text && !looksLike(this.targetLang.name, translations.get(line.id) || ''));
+        if (wrong.length) {
+            try {
+                const fixed = await translateWithGemini(this.geminiKey, wrong, this.targetLang.name, this.sourceLanguage, this.translationModel);
+                fixed.forEach(item => { if (item.text) translations.set(item.id, item.text); });
+            } catch (err) {
+                console.warn('Translating again failed:', err.status, err.message);
+            }
+        }
+
         // Whisper sometimes gives a time just past the end of the piece; keeping each line
         // inside its piece stops it overlapping the next piece's lines
         const pieceLength = end - start;
+        segments.forEach(segment => { segment.start = snapToSpeechStart(pieceSamples, segment.start); });
         const cues = segments.map((segment, id) => ({
             start: start + Math.min(Math.max(0, segment.start), pieceLength - 0.5),
             end: start + Math.min(pieceLength, Math.max(segment.end, segment.start + 0.5)),
