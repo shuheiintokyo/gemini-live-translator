@@ -298,7 +298,11 @@ export class FileSubtitlePipeline {
             // Decided each time, since Gemini takes over if Groq's hourly limit runs out
             const parallel = this.useGroq ? 1 : GEMINI_PARALLEL;
             const longPiece = this.useGroq ? PIECE_SECONDS : GEMINI_PIECE_SECONDS;
-            if (this.pending.length >= parallel) {
+            // After a jump to an unwritten part, that part starts at once, even if the
+            // parts already being written are still busy
+            const playhead = this.getPlayhead();
+            const jumpedAhead = this.duration && this.nextStart(playhead, true) === playhead && playhead < this.duration - 0.5;
+            if (this.pending.length >= parallel + (jumpedAhead ? 1 : 0)) {
                 await wait(200);
                 continue;
             }

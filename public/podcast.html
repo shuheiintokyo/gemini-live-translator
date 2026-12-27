@@ -274,6 +274,11 @@
                         <div class="skeleton-line w-10/12"></div>
                         <p class="pt-space-xs">Each sentence appears here with its translation. Tap a line to hear it again.</p>
                     </div>
+                    <!-- Shown when you jump to a part whose script isn't written yet -->
+                    <div id="script-gap" class="script-gap hidden" role="status">
+                        <span class="activity-spin" aria-hidden="true"></span>
+                        <span><b id="script-gap-time">0:00</b> · <span id="script-gap-text">Writing the script for this part. The audio waits here and starts by itself.</span></span>
+                    </div>
                     <!-- The script scrolls inside its own box, so following it never moves the page -->
                     <div id="transcript-rows" class="script-scroll flex flex-col gap-1.5 [overflow-anchor:none]"></div>
                 </div>

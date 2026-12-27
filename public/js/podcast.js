@@ -671,7 +671,31 @@ function setText(element, text) {
     if (element.closest('.stage-lines')) scheduleFit();
 }
 
+// True when the playhead is in a part whose script hasn't been written yet
+function inScriptGap(seconds) {
+    const preparer = state.preparer;
+    return Boolean(preparer && preparer.duration && preparer.bufferedAhead(seconds) <= 0);
+}
+
+function showScriptGap(seconds) {
+    const key = `gap-${Math.round(seconds)}`;
+    if (key === state.shownCue) return;
+    state.shownCue = key;
+    $('script-gap-time').textContent = formatTime(seconds);
+    $('script-gap').classList.remove('hidden');
+    document.querySelector('.stage').classList.add('has-line');
+    setText($('sub-reading'), '');
+    setText($('sub-original-prev'), '');
+    setText($('sub-translation-prev'), '');
+    setText($('sub-original'), `Writing the script from ${formatTime(seconds)}…`);
+    setText($('sub-translation'), 'The audio waits here and starts by itself when the lines are ready.');
+    state.highlightedRow?.classList.remove('is-active');
+    state.highlightedRow = null;
+}
+
 function renderPreparedAt(seconds, force = false) {
+    if (inScriptGap(seconds)) return showScriptGap(seconds);
+    $('script-gap').classList.add('hidden');
     const index = cueIndexAt(seconds);
     const cue = state.cues[index];
     const next = state.cues[index + 1];
@@ -1399,6 +1423,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     audioEl.addEventListener('seeked', () => {
         if (state.mode !== 'prepared') return;
+        // Jumped past the written script while playing: wait there until its lines are ready
+        if (!audioEl.paused && state.preparer && !hasBufferAhead(STALL_BUFFER_SECONDS)) holdForSubtitles();
         renderPreparedAt(audioEl.currentTime, true);
         study.lastIndex = cueIndexAt(audioEl.currentTime);
         resumeIfBuffered();
