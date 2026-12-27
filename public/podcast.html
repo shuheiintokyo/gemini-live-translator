@@ -23,14 +23,14 @@
     <!-- TOP HEADER BAR -->
     <header class="fixed top-0 left-0 right-0 z-50 bg-[#0b0f19]/90 backdrop-blur-2xl border-b border-white/[0.08] pt-[env(safe-area-inset-top)]">
         <div class="w-full h-14 px-3 sm:px-gutter flex items-center justify-between gap-space-sm">
-            <div class="flex items-center gap-space-xs min-w-0">
+            <a href="/" title="Study home" class="flex items-center gap-space-xs min-w-0 no-underline">
                 <span class="material-symbols-outlined text-[24px] text-primary">auto_awesome</span>
                 <span class="font-headline-sm text-[16px] font-semibold tracking-tight text-on-surface leading-none truncate">Podcast Study</span>
-            </div>
+            </a>
             <div class="flex items-center gap-1.5">
                 <nav class="flex items-center gap-1 p-1 rounded-full bg-surface-container-lowest">
-                    <a class="px-3 py-1.5 rounded-full text-label-md text-on-surface-variant hover:text-on-surface" href="index.html">Live</a>
-                    <a class="px-3 py-1.5 rounded-full text-label-md bg-primary-container text-on-primary-container font-bold" href="podcast.html" aria-current="page">Podcast</a>
+                    <a class="px-3 py-1.5 rounded-full text-label-md text-on-surface-variant hover:text-on-surface" href="/live">Live</a>
+                    <a class="px-3 py-1.5 rounded-full text-label-md bg-primary-container text-on-primary-container font-bold" href="/podcast" aria-current="page">Podcast</a>
                 </nav>
                 <button id="open-settings" type="button" class="new-btn" aria-label="Open an episode and settings" title="Open an episode and settings">
                     <span class="material-symbols-outlined text-[20px]">add_link</span><span class="hidden sm:inline">Episode</span>
@@ -287,8 +287,9 @@
             <div class="dock-controls">
                 <button id="dock-speed" data-tip="Playback speed (tap to change)" type="button" class="dock-small" aria-label="Playback speed">1×</button>
                 <button id="dock-prev" data-tip="Previous line" type="button" class="dock-btn" aria-label="Previous line"><span class="material-symbols-outlined">skip_previous</span></button>
-                <button id="dock-repeat" data-tip="Hear this line again" type="button" class="dock-btn" aria-label="Replay this line"><span class="material-symbols-outlined">replay</span></button>
+                <button id="dock-back10" data-tip="Back 10 seconds (J)" type="button" class="dock-btn" aria-label="Back 10 seconds"><span class="material-symbols-outlined">replay_10</span></button>
                 <button id="dock-play" data-tip="Play / pause (Space)" type="button" class="dock-play" aria-label="Play"><span id="dock-play-icon" class="material-symbols-outlined">play_arrow</span></button>
+                <button id="dock-fwd10" data-tip="Forward 10 seconds (L)" type="button" class="dock-btn" aria-label="Forward 10 seconds"><span class="material-symbols-outlined">forward_10</span></button>
                 <button id="dock-next" data-tip="Next line" type="button" class="dock-btn" aria-label="Next line"><span class="material-symbols-outlined">skip_next</span></button>
                 <button id="dock-loop" data-tip="Loop this line until you tap again" type="button" class="dock-btn" aria-pressed="false" aria-label="Loop this line"><span class="material-symbols-outlined">repeat_one</span></button>
                 <button id="dock-autopause" data-tip="Pause after every line" type="button" class="dock-small" aria-pressed="false" aria-label="Pause after each line"><span class="material-symbols-outlined text-[18px]">pause_presentation</span></button>

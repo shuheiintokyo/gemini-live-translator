@@ -880,6 +880,22 @@ function nextLine() {
     else audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + 5);
 }
 
+// Back or forward 10 seconds, like a video player. Pressing again keeps going from where the
+// last press landed, even while the audio is still catching up
+let skipTarget = null;
+let skipTimer = null;
+function skipBy(seconds) {
+    if (!audioEl.src) return;
+    const from = skipTarget ?? audioEl.currentTime;
+    const end = Number.isFinite(audioEl.duration) ? audioEl.duration : from + seconds;
+    skipTarget = Math.min(Math.max(0, from + seconds), Math.max(0, end - 0.25));
+    study.loopCue = null;
+    audioEl.currentTime = skipTarget;
+    updateStudyButtons();
+    clearTimeout(skipTimer);
+    skipTimer = setTimeout(() => { skipTarget = null; }, 700);
+}
+
 function replayLine() {
     const cue = currentCue();
     if (cue) seekToCue(cue);
@@ -1012,6 +1028,10 @@ function setMediaSession(episode) {
         navigator.mediaSession.setActionHandler('pause', () => { if (!audioEl.paused || state.isBuffering) $('dock-play').click(); });
         navigator.mediaSession.setActionHandler('previoustrack', previousLine);
         navigator.mediaSession.setActionHandler('nexttrack', nextLine);
+        try {
+            navigator.mediaSession.setActionHandler('seekbackward', (d) => skipBy(-(d.seekOffset || 10)));
+            navigator.mediaSession.setActionHandler('seekforward', (d) => skipBy(d.seekOffset || 10));
+        } catch { /* not offered on this device */ }
     } catch { /* not every browser has these */ }
 }
 
@@ -1070,7 +1090,8 @@ function setupStudy() {
     document.addEventListener('click', (event) => event.target.closest('button')?.blur());
     $('dock-prev').addEventListener('click', previousLine);
     $('dock-next').addEventListener('click', nextLine);
-    $('dock-repeat').addEventListener('click', replayLine);
+    $('dock-back10').addEventListener('click', () => skipBy(-10));
+    $('dock-fwd10').addEventListener('click', () => skipBy(10));
     $('dock-loop').addEventListener('click', toggleLoop);
     $('dock-speed').addEventListener('click', cycleSpeed);
     $('dock-autopause').addEventListener('click', () => {
@@ -1158,8 +1179,10 @@ function setupStudy() {
         if (event.code === 'Space') { event.preventDefault(); $('dock-play').click(); }
         else if (event.key === 'ArrowLeft') previousLine();
         else if (event.key === 'ArrowRight') nextLine();
+        else if (event.key === 'j' || event.key === 'J') skipBy(-10);
+        else if (event.key === 'l' || event.key === 'L') skipBy(10);
         else if (event.key === 'r' || event.key === 'R') replayLine();
-        else if (event.key === 'l' || event.key === 'L') toggleLoop();
+        else if (event.key === 'o' || event.key === 'O') toggleLoop();
     });
 }
 

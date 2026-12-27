@@ -509,3 +509,9 @@ body.podcast-page .study-main { bottom: 0; padding-bottom: calc(var(--dock-h) + 
     font-size: 13px; line-height: 1.5; text-align: left;
 }
 .issue-pop[hidden] { display: none; }
+
+/* Eight buttons in the player bar: a little smaller on narrow phones so they all fit */
+@media (max-width: 400px) {
+    .dock-btn, .dock-small { width: 2.45rem; height: 2.45rem; }
+    .dock-play { width: 3.2rem; height: 3.2rem; }
+}
