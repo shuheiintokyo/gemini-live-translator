@@ -158,6 +158,7 @@ async function openLinkEpisode(episode, show) {
     $('link-go-btn').disabled = true;
     try {
         setLinkStatus(`Getting "${episode.title}"…`);
+        showActivity('Downloading the episode…');
         $('link-progress').classList.remove('hidden');
         $('link-progress-bar').style.width = '2%';
         const file = await downloadEpisode(episode, (received, total) => {
@@ -166,6 +167,7 @@ async function openLinkEpisode(episode, show) {
             setLinkStatus(total
                 ? `Getting the episode… ${Math.round((received / total) * 100)}% (${mb} of ${(total / 1048576).toFixed(1)} MB)`
                 : `Getting the episode… ${mb} MB`);
+            showActivity(total ? `Downloading · ${Math.round((received / total) * 100)}%` : `Downloading · ${mb} MB`);
         });
         setLinkStatus(`Ready: ${episode.title}`);
         $('link-results').innerHTML = '';
@@ -176,6 +178,7 @@ async function openLinkEpisode(episode, show) {
         showToast("The episode couldn't be fetched", 'error', 'error');
     } finally {
         state.isFetchingLink = false;
+        updateActivity();
         $('link-go-btn').disabled = false;
         $('link-progress').classList.add('hidden');
     }
@@ -276,7 +279,7 @@ function selectEpisode(episode) {
     $('episode-picker').open = false;
     $('stage-episode-title').textContent = episode.show ? `${episode.title} · ${episode.show}` : episode.title;
     closePanel();
-    $('stage-placeholder').textContent = 'Press play. The first lines are being prepared.';
+    $('stage-placeholder').textContent = 'Preparing the first lines in the background… press play any time.';
     applySpeed();
     setMediaSession(episode);
     clearTranscript();
@@ -303,6 +306,44 @@ function clearIssue() {
     $('issue-btn').hidden = true;
     $('issue-pop').hidden = true;
     $('issue-btn').setAttribute('aria-expanded', 'false');
+}
+
+// A small chip at the top of the subtitle area says what is going on behind the scenes:
+// downloading, preparing (with %), a short pause, finished, or what's needed to start
+let activityDoneTimer = null;
+let activityShownDone = '';
+function showActivity(text, kind = 'working') {
+    const chip = $('activity');
+    chip.hidden = !text;
+    chip.className = `activity is-${kind}`;
+    $('activity-text').textContent = text || '';
+}
+
+function updateActivity() {
+    if (state.isFetchingLink) return; // the download writes its own progress
+    if (!$('issue-btn').hidden) return showActivity('');
+    if (state.mode !== 'prepared' || !state.episodeFile) return showActivity('');
+    if (!state.apiKey) return showActivity('Add your Gemini key to start', 'needs');
+    const preparer = state.preparer;
+    if (!preparer) return showActivity(state.isStartingPrepared ? 'Getting ready…' : '');
+    const total = preparer.duration || 0;
+    const done = preparer.ranges.reduce((sum, [a, b]) => sum + (b - a), 0);
+    const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    const finished = /ready for the whole/i.test(state.preparerStatus || '') || (total && pct >= 100);
+    if (finished) {
+        // Shown for a few seconds, then out of the way
+        const key = state.episodeFile?.name || 'x';
+        if (activityShownDone === key) return;
+        showActivity('Subtitles ready for the whole episode ✓', 'done');
+        clearTimeout(activityDoneTimer);
+        activityDoneTimer = setTimeout(() => { activityShownDone = key; showActivity(''); }, 4000);
+        return;
+    }
+    activityShownDone = '';
+    const status = state.preparerStatus || '';
+    if (/short pause|busy/i.test(status)) return showActivity(`Short pause · ${pct}% prepared`);
+    if (!total) return showActivity('Reading the audio…');
+    showActivity(`Preparing subtitles · ${pct}%`);
 }
 
 function setStatus(text) {
@@ -480,10 +521,9 @@ async function beginPrepared(forget) {
     if (!state.episodeFile) return;
     if (!state.apiKey) {
         setStatus('Add your Gemini key in Settings → API keys to get subtitles.');
-        $('stage-placeholder').textContent = 'Add your Gemini key in Settings to get subtitles.';
-        $('settings-panel').open = true;
-        $('api-keys').open = true;
-        openPanel();
+        $('stage-placeholder').textContent = 'Add your Gemini key in Settings → API keys to get subtitles.';
+        openKeySettings();
+        updateActivity();
         return;
     }
 
@@ -517,6 +557,7 @@ async function beginPrepared(forget) {
             if (state.preparer !== preparer) return;
             insertCues(cues.filter(c => c.original || c.translation));
             saveSubtitles(cacheKey, { cues: state.cues, ranges: preparer.ranges });
+            updateActivity();
             renderPreparedAt(audioEl.currentTime);
             resumeIfBuffered();
         },
@@ -525,6 +566,7 @@ async function beginPrepared(forget) {
             if (state.preparer !== preparer) return;
             state.preparerStatus = text;
             showPreparedStatus();
+            updateActivity();
         },
         onError: (text) => {
             if (state.preparer !== preparer) return;
@@ -1009,6 +1051,7 @@ function updateDock() {
     $('dock-play-icon').textContent = playing ? 'pause' : 'play_arrow';
     $('dock-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
 
+    updateActivity();
     const preparer = state.preparer;
     const bar = $('prepare-progress-bar');
     if (state.mode === 'prepared' && preparer?.duration) {
@@ -1044,7 +1087,18 @@ function updateSettingsSummary() {
         : '<span class="text-error">Needed</span>';
 }
 
+function openKeySettings() {
+    $('settings-panel').open = true;
+    $('api-keys').open = true;
+    openPanel();
+    setTimeout(() => $('api-keys').scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+}
+
 function setupIssue() {
+    // Tapping the chip when a key is missing goes straight to where it's entered
+    $('activity').addEventListener('click', () => {
+        if ($('activity').classList.contains('is-needs')) openKeySettings();
+    });
     const btn = $('issue-btn');
     const pop = $('issue-pop');
     btn.addEventListener('click', (event) => {

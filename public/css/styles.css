@@ -515,3 +515,14 @@ body.podcast-page .study-main { bottom: 0; padding-bottom: calc(var(--dock-h) + 
     .dock-btn, .dock-small { width: 2.45rem; height: 2.45rem; }
     .dock-play { width: 3.2rem; height: 3.2rem; }
 }
+
+/* Background activity chip */
+.activity { display: inline-flex; align-items: center; gap: 0.45rem; margin-right: 0.4rem; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: #eef3e1; color: #3b5410; cursor: default; }
+.activity[hidden] { display: none; }
+.activity-spin { width: 0.8rem; height: 0.8rem; border-radius: 999px; border: 2px solid #b9cc8e; border-top-color: #4f6f17; animation: activity-spin 0.9s linear infinite; }
+.activity.is-done { background: #e3efd2; }
+.activity.is-done .activity-spin { display: none; }
+.activity.is-needs { background: #fbf1dc; color: #6b4300; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.activity.is-needs .activity-spin { display: none; }
+@keyframes activity-spin { to { transform: rotate(360deg); } }
+@media (max-width: 480px) { .activity { font-size: 11px; padding: 0.25rem 0.55rem; } }

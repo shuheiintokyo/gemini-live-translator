@@ -212,6 +212,11 @@
                             <span id="stage-episode-title" class="truncate">Open an episode</span>
                         </button>
                         <!-- Shown only when something really stops the subtitles; tap it to read why -->
+                        <!-- What is happening in the background, always visible while something is working -->
+                        <button id="activity" type="button" class="activity" hidden aria-live="polite">
+                            <span class="activity-spin" aria-hidden="true"></span>
+                            <span id="activity-text"></span>
+                        </button>
                         <div class="issue-wrap">
                             <button id="issue-btn" type="button" class="issue-btn" hidden aria-label="Show the problem" aria-expanded="false"><span class="material-symbols-outlined text-[18px]">warning</span></button>
                             <div id="issue-pop" class="issue-pop" hidden role="dialog"><p id="issue-text"></p></div>
