@@ -34,7 +34,7 @@ export default function LoginForm() {
             const text = passkeyError.message || '';
             setError(/cancel|abort|NotAllowed/i.test(text)
                 ? 'Face ID was cancelled.'
-                : `Face ID didn't work here (${text}). Use email and password, or set a new password in shuheiintokyo.com/admin → Sign-in settings.`);
+                : `Face ID didn't work in this browser (${text}). Sign in on shuheiintokyo.com/admin instead, then tap Study there.`);
             return;
         }
         await finish();
@@ -64,7 +64,8 @@ export default function LoginForm() {
             <input className="input" type="password" name="password" autoComplete="current-password" placeholder="Password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             <button className="btn btn-quiet" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
             {error && <div className="msg err" role="alert">{error}</div>}
-            <p className="hint">Forgot the password? In shuheiintokyo.com/admin, open Sign-in settings → Change password.</p>
+            <a className="btn btn-quiet" href="https://shuheiintokyo.com/admin">Sign in on shuheiintokyo.com instead</a>
+            <p className="hint">Signed in on shuheiintokyo.com/admin? Its Study button opens this site already signed in. Forgot the password? In shuheiintokyo.com/admin, open Sign-in settings → Change password.</p>
         </form>
     );
 }
