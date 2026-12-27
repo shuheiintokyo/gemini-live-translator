@@ -930,7 +930,7 @@ const study = {
     lastIndex: null,
     lastUserScroll: 0,
     dragging: false,
-    reading: localStorage.getItem('podcast_reading') !== 'off'
+    reading: localStorage.getItem('podcast_reading') === 'on'
 };
 
 // The language spoken in the episode: chosen in Settings, or Cantonese when the episode's
