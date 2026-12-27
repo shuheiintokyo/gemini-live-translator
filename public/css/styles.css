@@ -253,10 +253,11 @@ body.no-reading .sub-reading, body.no-reading .cue-reading { display: none; }
     .cue-row.is-active .cue-translation { font-size: 15px; line-height: 1.5; color: #333338; }
     .cue-row.is-active .cue-reading { font-size: 12px; }
     /* The time sits above the line, so the text gets the full width of the phone */
-    .cue-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "time save" "text save"; row-gap: 0.1rem; padding: 0.6rem 0.75rem; }
-    .cue-row > .cue-time { grid-area: time; padding-top: 0; }
-    .cue-row > span:nth-child(2) { grid-area: text; }
-    .cue-row > .cue-save { grid-area: save; }
+    /* (#transcript-rows makes these win over the general .cue-row rule further down) */
+    #transcript-rows .cue-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "time save" "text save"; row-gap: 0.1rem; padding: 0.6rem 0.75rem; }
+    #transcript-rows .cue-row > .cue-time { grid-area: time; padding-top: 0; }
+    #transcript-rows .cue-row > span:nth-child(2) { grid-area: text; }
+    #transcript-rows .cue-row > .cue-save { grid-area: save; }
 }
 
 /* Computer: the subtitle screen takes the whole window; there is no script panel. Long
