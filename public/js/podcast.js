@@ -612,8 +612,10 @@ function showPreparedStatus() {
     setStatus(`${speech}${waiting}${state.preparerStatus || ''}`.trim());
 }
 
-// The audio only plays once the lines for it are ready, so subtitles never lag behind
+// The audio only plays once the lines for it are ready, so subtitles never lag behind.
+// With "keep playing" on, it plays on and the script says which part is still being written.
 function hasBufferAhead(margin) {
+    if (localStorage.getItem('podcast_play_through') === 'on') return true;
     return state.preparer && state.preparer.bufferedAhead(audioEl.currentTime) >= margin;
 }
 
@@ -682,13 +684,18 @@ function showScriptGap(seconds) {
     if (key === state.shownCue) return;
     state.shownCue = key;
     $('script-gap-time').textContent = formatTime(seconds);
+    const playThrough = localStorage.getItem('podcast_play_through') === 'on';
+    $('script-gap-text').textContent = playThrough
+        ? 'Still writing the script for this part. The audio keeps playing; lines appear when ready.'
+        : 'Writing the script for this part. The audio waits here and starts by itself.';
+    $('script-gap-mode').textContent = playThrough ? 'Wait for the script' : 'Keep playing';
     $('script-gap').classList.remove('hidden');
     document.querySelector('.stage').classList.add('has-line');
     setText($('sub-reading'), '');
     setText($('sub-original-prev'), '');
     setText($('sub-translation-prev'), '');
     setText($('sub-original'), `Writing the script from ${formatTime(seconds)}…`);
-    setText($('sub-translation'), 'The audio waits here and starts by itself when the lines are ready.');
+    setText($('sub-translation'), playThrough ? 'The audio keeps playing; lines appear when ready.' : 'The audio waits here and starts by itself when the lines are ready.');
     state.highlightedRow?.classList.remove('is-active');
     state.highlightedRow = null;
 }
@@ -1420,6 +1427,13 @@ document.addEventListener('DOMContentLoaded', () => {
             renderPreparedAt(audioEl.currentTime);
             studyTick();
         }
+    });
+    $('script-gap-mode').addEventListener('click', () => {
+        const on = localStorage.getItem('podcast_play_through') !== 'on';
+        localStorage.setItem('podcast_play_through', on ? 'on' : 'off');
+        state.shownCue = null;
+        renderPreparedAt(audioEl.currentTime, true);
+        if (on && state.isBuffering) resumeIfBuffered();
     });
     audioEl.addEventListener('seeked', () => {
         if (state.mode !== 'prepared') return;
