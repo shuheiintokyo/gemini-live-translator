@@ -282,6 +282,8 @@ function selectEpisode(episode) {
     clearTranscript();
     // Kept on this device, so a reload opens it again without downloading
     if (!episode.restored) saveLastEpisode(episode).catch(err => console.warn('Episode not kept:', err));
+    // Only this tab reopens it after a reload; a new window starts fresh
+    try { sessionStorage.setItem('podcast_tab_episode', '1'); } catch { /* private mode */ }
     // Preparing starts straight away, so the first lines are ready by the time you press play
     if (state.mode === 'prepared') startPrepared();
     else setStatus('Press play to start subtitles. They follow the audio a few seconds behind.');
@@ -1164,6 +1166,10 @@ function setupStudy() {
 // The episode opened last time comes back after a reload, without downloading again
 async function restoreLastEpisode() {
     if (state.episodes.length) return;
+    // A new tab or window opens on a fresh screen; a reload of a tab that had an episode brings it back
+    let thisTabHadOne = false;
+    try { thisTabHadOne = sessionStorage.getItem('podcast_tab_episode') === '1'; } catch { /* private mode */ }
+    if (!thisTabHadOne) { openPanel(); return; }
     try {
         const episode = await loadLastEpisode();
         if (!episode && !state.episodes.length) openPanel();
