@@ -526,3 +526,5 @@ body.podcast-page .study-main { bottom: 0; padding-bottom: calc(var(--dock-h) + 
 .activity.is-needs .activity-spin { display: none; }
 @keyframes activity-spin { to { transform: rotate(360deg); } }
 @media (max-width: 480px) { .activity { font-size: 11px; padding: 0.25rem 0.55rem; } }
+.activity { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
+#activity-text { overflow: hidden; text-overflow: ellipsis; }

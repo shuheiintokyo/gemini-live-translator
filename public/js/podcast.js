@@ -328,7 +328,7 @@ function updateActivity() {
     if (!preparer) return showActivity(state.isStartingPrepared ? 'Getting ready…' : '');
     const total = preparer.duration || 0;
     const done = preparer.ranges.reduce((sum, [a, b]) => sum + (b - a), 0);
-    const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    let pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
     const finished = /ready for the whole/i.test(state.preparerStatus || '') || (total && pct >= 100);
     if (finished) {
         // Shown for a few seconds, then out of the way
@@ -341,9 +341,17 @@ function updateActivity() {
     }
     activityShownDone = '';
     const status = state.preparerStatus || '';
-    if (/short pause|busy/i.test(status)) return showActivity(`Short pause · ${pct}% prepared`);
-    if (!total) return showActivity('Reading the audio…');
-    showActivity(`Preparing subtitles · ${pct}%`);
+    // Says which step is running right now, in plain words
+    let m;
+    const fromStatus = status.match(/(\d+)% done/);
+    if (fromStatus) pct = Math.max(pct, Number(fromStatus[1]));
+    if ((m = status.match(/Continuing in (\d+) s/))) return showActivity(`Short pause, continuing in ${m[1]} s · ${pct}% done`);
+    if (/Reading the episode/i.test(status) || !total) return showActivity('Reading the audio file…');
+    if ((m = status.match(/listening to ([\d:]+)–([\d:]+)/))) return showActivity(`Gemini is writing the script for ${m[1]}–${m[2]} · ${pct}% done`);
+    if ((m = status.match(/Transcribing ([\d:]+)–([\d:]+)/))) return showActivity(`Writing down ${m[1]}–${m[2]} · ${pct}% done`);
+    if ((m = status.match(/Translating (\d+) lines/))) return showActivity(`Translating ${m[1]} lines · ${pct}% done`);
+    if (/takes over/i.test(status)) return showActivity(`Switching to Gemini · ${pct}% done`);
+    showActivity(`Preparing subtitles · ${pct}% done`);
 }
 
 function setStatus(text) {
