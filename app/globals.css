@@ -43,3 +43,4 @@ a.card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(60, 75,
 .or { text-align: center; color: var(--ink-soft); font-size: 0.85rem; }
 .msg { font-size: 0.9rem; line-height: 1.45; padding: 0.6rem 0.8rem; border-radius: 0.7rem; }
 .msg.err { background: #fbf1dc; color: #6b4300; }
+.hint { font-size: 0.82rem; color: var(--ink-soft); }

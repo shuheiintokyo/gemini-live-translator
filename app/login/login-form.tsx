@@ -12,6 +12,34 @@ export default function LoginForm() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(params.get('notadmin') ? "This account isn't Shuhei's admin account." : '');
 
+    async function finish() {
+        const supabase = browserSupabase();
+        const { data: isAdmin } = await supabase.rpc('is_admin');
+        if (isAdmin !== true) {
+            await supabase.auth.signOut();
+            setBusy(false);
+            setError("This account isn't Shuhei's admin account.");
+            return;
+        }
+        window.location.assign(next);
+    }
+
+    // Face ID / Touch ID, the same passkey as on shuheiintokyo.com/admin
+    async function signInWithFaceId() {
+        setBusy(true);
+        setError('');
+        const { error: passkeyError } = await browserSupabase().auth.signInWithPasskey();
+        if (passkeyError) {
+            setBusy(false);
+            const text = passkeyError.message || '';
+            setError(/cancel|abort|NotAllowed/i.test(text)
+                ? 'Face ID was cancelled.'
+                : `Face ID didn't work here (${text}). Use email and password, or set a new password in shuheiintokyo.com/admin → Sign-in settings.`);
+            return;
+        }
+        await finish();
+    }
+
     async function signIn(event: React.FormEvent) {
         event.preventDefault();
         setBusy(true);
@@ -23,24 +51,20 @@ export default function LoginForm() {
             setError(signInError.message === 'Invalid login credentials' ? 'That email or password is not right.' : signInError.message);
             return;
         }
-        const { data: isAdmin } = await supabase.rpc('is_admin');
-        if (isAdmin !== true) {
-            await supabase.auth.signOut();
-            setBusy(false);
-            setError("This account isn't Shuhei's admin account.");
-            return;
-        }
-        window.location.assign(next);
+        await finish();
     }
 
     return (
         <form className="login-card" onSubmit={signIn} autoComplete="on">
             <h1>Study</h1>
             <p>Personal space for now. Sign in with your shuheiintokyo.com admin account.</p>
-            <input className="input" type="email" name="email" autoComplete="username" placeholder="Email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <button className="btn btn-accent" type="button" onClick={signInWithFaceId} disabled={busy}>Sign in with Face ID</button>
+            <div className="or">or with email</div>
+            <input className="input" type="email" name="email" autoComplete="username webauthn" placeholder="Email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             <input className="input" type="password" name="password" autoComplete="current-password" placeholder="Password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-            <button className="btn btn-accent" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            <button className="btn btn-quiet" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
             {error && <div className="msg err" role="alert">{error}</div>}
+            <p className="hint">Forgot the password? In shuheiintokyo.com/admin, open Sign-in settings → Change password.</p>
         </form>
     );
 }
