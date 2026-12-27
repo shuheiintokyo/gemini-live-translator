@@ -249,9 +249,14 @@ body.no-reading .sub-reading, body.no-reading .cue-reading { display: none; }
     .script-scroll { padding: 35% 0 45%; }
     .cue-row { background: transparent; opacity: 0.5; transition: opacity 0.25s, background 0.25s; }
     .cue-row.is-active { opacity: 1; background: #f1edff; }
-    .cue-row.is-active .cue-original { font-size: 21px; font-weight: 600; color: #111114; }
-    .cue-row.is-active .cue-translation { font-size: 17px; color: #333338; }
-    .cue-row.is-active .cue-reading { font-size: 14px; }
+    .cue-row.is-active .cue-original { font-size: 18px; line-height: 1.45; font-weight: 600; color: #111114; }
+    .cue-row.is-active .cue-translation { font-size: 15px; line-height: 1.5; color: #333338; }
+    .cue-row.is-active .cue-reading { font-size: 12px; }
+    /* The time sits above the line, so the text gets the full width of the phone */
+    .cue-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "time save" "text save"; row-gap: 0.1rem; padding: 0.6rem 0.75rem; }
+    .cue-row > .cue-time { grid-area: time; padding-top: 0; }
+    .cue-row > span:nth-child(2) { grid-area: text; }
+    .cue-row > .cue-save { grid-area: save; }
 }
 
 /* Computer: the subtitle screen takes the whole window; there is no script panel. Long

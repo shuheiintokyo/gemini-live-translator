@@ -778,7 +778,9 @@ function createCueRow(cue) {
 function renderPreparedTranscript() {
     const rows = $('transcript-rows');
     state.highlightedRow = null;
-    state.cues.forEach(cue => { if (cue.id === undefined) cue.id = state.nextCueId++; });
+    // Saved lines carry numbers from the visit that wrote them; numbering them again here
+    // keeps them from clashing with new lines, which would highlight the wrong row
+    state.cues.forEach(cue => { cue.id = state.nextCueId++; });
     rows.replaceChildren(...state.cues.map(createCueRow));
     $('transcript-empty').classList.toggle('hidden', state.cues.length > 0);
 }
@@ -814,8 +816,24 @@ function followPlayhead() {
         return;
     }
     renderPreparedAt(audioEl.currentTime);
+    keepLongLineInView();
     studyTick();
     requestAnimationFrame(followPlayhead);
+}
+
+// On a phone, a line taller than the script box scrolls slowly as it is spoken, so the
+// part being said (and its translation at the bottom) comes into view by the end
+function keepLongLineInView() {
+    const row = state.highlightedRow;
+    const box = $('transcript-rows');
+    if (!row || !study.follow || Date.now() - study.lastUserScroll < 6000) return;
+    if (!window.matchMedia('(max-width: 1023px)').matches || row.offsetHeight <= box.clientHeight - 16) return;
+    const cue = state.cues.find(item => String(item.id) === row.dataset.cue);
+    if (!cue) return;
+    const length = Math.max(1, (cue.end || cue.start + 5) - cue.start);
+    const progress = Math.min(1, Math.max(0, (audioEl.currentTime - cue.start) / length));
+    const top = row.offsetTop - 8 + (row.offsetHeight - box.clientHeight + 16) * progress;
+    if (Math.abs(box.scrollTop - top) > 2) box.scrollTop = top;
 }
 
 // -----------------------------------------------------------------------------
@@ -1041,7 +1059,9 @@ function followRow(row) {
     if (!box.clientHeight) return;
     // On a phone the current line always sits in the middle, like a shadowing app
     if (window.matchMedia('(max-width: 1023px)').matches) {
-        box.scrollTo({ top: Math.max(0, row.offsetTop - (box.clientHeight - row.offsetHeight) / 2), behavior: 'smooth' });
+        // A line too tall for the box starts at its top instead of being cut off at both ends
+        const top = row.offsetHeight > box.clientHeight - 16 ? row.offsetTop - 8 : row.offsetTop - (box.clientHeight - row.offsetHeight) / 2;
+        box.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
         return;
     }
     const top = row.offsetTop;
