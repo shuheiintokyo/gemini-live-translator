@@ -1268,10 +1268,27 @@ document.addEventListener('DOMContentLoaded', () => {
         navigator.clipboard.writeText($('podcasts-path').textContent).then(() => showToast("Path copied", "success", "content_copy"));
     });
 
+    // Only one Podcast Study tab plays at a time: starting one pauses the others, so a
+    // forgotten tab can't keep talking after you press pause here
+    const tabId = Math.random().toString(36).slice(2);
+    let tabs = null;
+    try { tabs = new BroadcastChannel('podcast-study-player'); } catch { /* older browser */ }
+    tabs?.addEventListener('message', (event) => {
+        if (event.data?.type === 'playing' && event.data.tab !== tabId && (!audioEl.paused || state.isBuffering)) {
+            state.wantPlaying = false;
+            state.isBuffering = false;
+            clearInterval(state.bufferTimer);
+            audioEl.pause();
+            setStatus('Paused because another Podcast Study tab started playing.');
+            updateDock();
+        }
+    });
+
     audioEl.addEventListener('play', () => {
         // Anything that starts the audio without the person asking (a late subtitle answer,
         // a media key the page didn't handle) is stopped at once
         if (!state.wantPlaying) { audioEl.pause(); return; }
+        tabs?.postMessage({ type: 'playing', tab: tabId });
         if (state.mode === 'live' && !isSessionActive()) startSubtitles();
         if (state.mode === 'prepared') {
             // Without both keys nothing can be prepared, so the episode just plays and says why
