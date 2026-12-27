@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
     },
     async redirects() {
         // Old addresses keep working
-        return [{ source: '/index.html', destination: '/live', permanent: false }];
+        return [
+            { source: '/index.html', destination: '/live', permanent: false },
+            { source: '/podcast.html', destination: '/podcast', permanent: false },
+            { source: '/live.html', destination: '/live', permanent: false }
+        ];
     }
 };
 

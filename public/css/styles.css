@@ -528,3 +528,9 @@ body.podcast-page .study-main { bottom: 0; padding-bottom: calc(var(--dock-h) + 
 @media (max-width: 480px) { .activity { font-size: 11px; padding: 0.25rem 0.55rem; } }
 .activity { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
 #activity-text { overflow: hidden; text-overflow: ellipsis; }
+
+/* Episode list: each row can also open in its own tab */
+.episode-row { display: flex; align-items: stretch; gap: 0.35rem; }
+.episode-row > button { flex: 1; min-width: 0; }
+.episode-newtab { flex: none; width: 2.6rem; display: grid; place-items: center; border-radius: 0.75rem; background: #eef3e1; color: #3b5410; text-decoration: none; }
+.episode-newtab:hover { background: #e3ecce; }

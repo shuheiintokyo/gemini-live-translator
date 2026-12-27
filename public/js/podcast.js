@@ -6,7 +6,7 @@ import { decodeEpisode } from './episode-audio.js';
 import { AUTO_TRANSLATION, FileSubtitlePipeline, TRANSLATION_MODELS, WHISPER_MODELS } from './file-subtitles.js';
 import { deleteSavedSubtitles, loadSavedSubtitles, saveSubtitles, subtitleCacheKey } from './subtitle-cache.js';
 import { downloadEpisode, resolveEpisodeLink } from './episode-link.js';
-import { loadLastEpisode, saveLastEpisode } from './episode-store.js';
+import { episodeId, listEpisodes, loadEpisode, saveEpisode } from './episode-store.js';
 
 // Live Translate transcribes and translates continuously, which suits long talk
 const SUBTITLE_MODEL = LIVE_MODELS.find(m => m.isTranslateModel);
@@ -262,7 +262,18 @@ function renderEpisodes() {
         meta.textContent = [episode.show, date, `${Math.round(episode.file.size / 1048576)} MB`].filter(Boolean).join(' · ');
         btn.append(title, meta);
         btn.addEventListener('click', () => selectEpisode(episode));
-        list.appendChild(btn);
+        // Each episode can also open in its own tab, next to this one
+        const row = document.createElement('div');
+        row.className = 'episode-row';
+        const newTab = document.createElement('a');
+        newTab.className = 'episode-newtab';
+        newTab.href = `/podcast?ep=${episode.id || episodeId(episode.file)}`;
+        newTab.target = '_blank';
+        newTab.title = 'Open in a new tab';
+        newTab.setAttribute('aria-label', `Open ${episode.title} in a new tab`);
+        newTab.innerHTML = '<span class="material-symbols-outlined text-[18px]">open_in_new</span>';
+        row.append(btn, newTab);
+        list.appendChild(row);
     });
 }
 
@@ -283,10 +294,12 @@ function selectEpisode(episode) {
     applySpeed();
     setMediaSession(episode);
     clearTranscript();
-    // Kept on this device, so a reload opens it again without downloading
-    if (!episode.restored) saveLastEpisode(episode).catch(err => console.warn('Episode not kept:', err));
-    // Only this tab reopens it after a reload; a new window starts fresh
-    try { sessionStorage.setItem('podcast_tab_episode', '1'); } catch { /* private mode */ }
+    // This tab's address names its episode (/podcast?ep=…), so other tabs can show other
+    // episodes and a reload reopens this one; the file is kept on this device
+    episode.id = episode.id || episodeId(episode.file);
+    history.replaceState(null, '', `/podcast?ep=${episode.id}`);
+    document.title = `${episode.title} · Podcast Study`;
+    if (!episode.restored) saveEpisode(episode).catch(err => console.warn('Episode not kept:', err));
     // Preparing starts straight away, so the first lines are ready by the time you press play
     if (state.mode === 'prepared') startPrepared();
     else setStatus('Press play to start subtitles. They follow the audio a few seconds behind.');
@@ -1251,21 +1264,25 @@ function setupStudy() {
 // The episode opened last time comes back after a reload, without downloading again
 async function restoreLastEpisode() {
     if (state.episodes.length) return;
-    // A new tab or window opens on a fresh screen; a reload of a tab that had an episode brings it back
-    let thisTabHadOne = false;
-    try { thisTabHadOne = sessionStorage.getItem('podcast_tab_episode') === '1'; } catch { /* private mode */ }
-    if (!thisTabHadOne) { openPanel(); return; }
+    // Episodes kept on this device are listed in the panel; the one named in the address
+    // (?ep=…) opens in this tab. A plain /podcast opens a fresh screen.
+    const wanted = new URLSearchParams(location.search).get('ep');
     try {
-        const episode = await loadLastEpisode();
-        if (!episode && !state.episodes.length) openPanel();
-        if (!episode || state.episodes.length) return;
-        episode.restored = true;
-        state.episodes = [episode];
+        const saved = await listEpisodes();
+        saved.forEach(e => { e.restored = true; });
+        if (!state.episodes.length) state.episodes = saved;
         renderEpisodes();
-        selectEpisode(episode);
-        setStatus('Reopened your last episode. Press play to continue.');
+        const episode = wanted && (saved.find(e => e.id === wanted) || await loadEpisode(wanted));
+        if (episode) {
+            episode.restored = true;
+            selectEpisode(episode);
+            setStatus('Episode reopened. Press play to continue.');
+        } else {
+            if (wanted) history.replaceState(null, '', '/podcast');
+            openPanel();
+        }
     } catch (err) {
-        console.warn('Last episode not reopened:', err);
+        console.warn('Saved episodes not reopened:', err);
         if (!state.episodes.length) openPanel();
     }
 }
