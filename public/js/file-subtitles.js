@@ -283,6 +283,8 @@ export async function fixSavedTranslations(apiKey, cues, targetLanguage, modelCh
             const result = await translateWithGemini(apiKey, batch.map((cue, id) => ({ id, text: cue.original })), targetLanguage, '', modelChoice);
             result.forEach(item => { if (item.text && batch[item.id]) { batch[item.id].translation = item.text; fixed++; } });
             onFixed(batch);
+            // A short break between batches stays inside the free tier's per-minute limit
+            await wait(4000);
         } catch (err) {
             console.warn('Fixing saved translations failed:', err.status, err.message);
             break;
