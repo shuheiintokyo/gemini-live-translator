@@ -295,8 +295,8 @@ export async function fixSavedTranslations(apiKey, cues, targetLanguage, modelCh
 
 export class FileSubtitlePipeline {
     // savedRanges are parts already done earlier (kept on this device), which are skipped
-    constructor({ groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, savedRanges = [], spokenLanguage = '' }) {
-        Object.assign(this, { groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, spokenLanguage });
+    constructor({ groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, savedRanges = [], spokenLanguage = '', knownDuration = 0, onDone = () => {} }) {
+        Object.assign(this, { groqKey, geminiKey, whisperModel, translationModel, loadSamples, targetLang, getPlayhead, onCues, onLanguage, onStatus, onTiming, onError, spokenLanguage, knownDuration, onDone });
         if (spokenLanguage) this.sourceLanguage = spokenLanguage;
         this.ranges = savedRanges.map(range => [...range]);
         // Whisper writes Cantonese as Mandarin, so Gemini listens to Cantonese episodes
@@ -343,6 +343,14 @@ export class FileSubtitlePipeline {
     }
 
     async run() {
+        // Everything already prepared and saved: the episode isn't decoded again at all.
+        // Decoding a long episode takes a lot of memory, which can make the player sluggish
+        if (this.knownDuration && this.nextStart(0) >= this.knownDuration - 1) {
+            this.duration = this.knownDuration;
+            this.reportFinished();
+            this.onDone();
+            return;
+        }
         let samples;
         try {
             this.onStatus('Reading the episode…');
@@ -372,7 +380,12 @@ export class FileSubtitlePipeline {
             let start = this.nextStart(this.getPlayhead(), true);
             if (start >= this.duration - 0.5) start = this.nextStart(0, true);
             if (start >= this.duration - 0.5) {
-                if (!this.pending.length) this.reportFinished();
+                if (!this.pending.length) {
+                    // All done: the decoded audio is let go so it no longer uses memory
+                    this.reportFinished();
+                    this.onDone();
+                    return;
+                }
                 await wait(IDLE_CHECK_MS);
                 continue;
             }

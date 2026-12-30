@@ -586,6 +586,12 @@ async function beginPrepared(forget) {
         targetLang: state.targetLang,
         spokenLanguage: spoken,
         savedRanges: saved?.ranges || [],
+        knownDuration: Number.isFinite(audioEl.duration) ? audioEl.duration : 0,
+        onDone: () => {
+            if (state.preparer !== preparer) return;
+            state.samplesFile = null;
+            state.samplesPromise = null;
+        },
         getPlayhead: () => audioEl.currentTime,
         onCues: (cues) => {
             if (state.preparer !== preparer) return;
