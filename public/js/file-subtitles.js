@@ -388,6 +388,14 @@ export class FileSubtitlePipeline {
             let start = this.nextStart(this.getPlayhead(), true);
             if (start >= this.duration - 0.5) start = this.nextStart(0, true);
             if (start >= this.duration - 0.5) {
+                // Parts skipped because Gemini kept failing get one more try at the end
+                if (!this.pending.length && this.skipped?.length) {
+                    const [skipStart, skipEnd] = this.skipped.shift();
+                    this.ranges = this.ranges.filter(([a, b]) => !(a === skipStart && b === skipEnd));
+                    failures.set(skipStart.toFixed(1), 3);
+                    retryAt = Date.now() + 60000;
+                    continue;
+                }
                 if (!this.pending.length) {
                     // All done: the decoded audio is let go so it no longer uses memory
                     this.reportFinished();
@@ -420,6 +428,7 @@ export class FileSubtitlePipeline {
                 failures.set(key, count);
                 if (count >= 3) {
                     this.ranges.push([start, end]);
+                    if (count === 3) (this.skipped = this.skipped || []).push([start, end]);
                     this.onCues([], [start, end]);
                     this.onError(`The script for ${formatDuration(start)}–${formatDuration(end)} couldn't be written (Gemini kept failing), so that part is skipped.`);
                 } else {
@@ -494,6 +503,19 @@ export class FileSubtitlePipeline {
             if (heard.language && !this.sourceLanguage) {
                 this.sourceLanguage = heard.language;
                 this.onLanguage(heard.language);
+            }
+            // Gemini sometimes stops writing partway through a clip, leaving a gap in the
+            // script. A clip whose lines end well before the clip does is asked for once more
+            const pieceLength = end - start;
+            const lastEnd = Math.max(0, ...heard.lines.map(line => Number(line.end) || Number(line.start) || 0));
+            const key = start.toFixed(1);
+            this.thinTries = this.thinTries || new Map();
+            if (pieceLength > 20 && lastEnd < pieceLength * 0.7 && !this.thinTries.get(key)) {
+                this.thinTries.set(key, true);
+                console.warn(`Gemini wrote lines only up to ${lastEnd.toFixed(0)} s of a ${pieceLength.toFixed(0)} s clip; asking again`);
+                const again = await this.callWithRetries('Gemini', () => listenWithGemini(this.geminiKey, wav, pieceLength, this.targetLang.name, this.translationModel, this.spokenLanguage));
+                const againEnd = again ? Math.max(0, ...again.lines.map(line => Number(line.end) || Number(line.start) || 0)) : 0;
+                if (again && againEnd > lastEnd) heard.lines = again.lines;
             }
             segments = heard.lines;
             translations = new Map(heard.lines.map((line, id) => [id, line.translation]));
