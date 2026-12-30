@@ -303,7 +303,8 @@ export class FileSubtitlePipeline {
         this.useGroq = Boolean(this.groqKey) && spokenLanguage !== 'Cantonese';
         this.pending = [];
         this.stopped = false;
-        this.duration = 0;
+        // The player already knows the length, so saved parts count as ready while decoding
+        this.duration = knownDuration || 0;
         this.sourceLanguage = '';
         this.lastPieceStartedAt = 0;
         // Processing time, so this method can be compared with the old live one
