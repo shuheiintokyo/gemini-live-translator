@@ -112,7 +112,7 @@ function buildTranslationPrompt(lines, targetLanguage, sourceLanguage) {
     return `Translate these subtitle lines${sourceLanguage ? ` from ${sourceLanguage}` : ''} into ${targetLanguage}.
 They are consecutive lines from one podcast, so use the surrounding lines for context.
 Translate each line on its own, keeping its meaning and a natural subtitle style. Keep names, numbers and amounts exact.
-If a line is already in ${targetLanguage}, repeat it unchanged.
+If a line is already in ${targetLanguage}, repeat it unchanged. Every translation must be written in ${targetLanguage}, even when nearby lines are in other languages (English, Spanish and so on).
 If the spoken language is not written in the Latin alphabet (for example Chinese, Japanese, Korean, Arabic, Hebrew, Georgian, Thai or Russian), also give "reading": how the ORIGINAL line (the spoken words, never the translation) is pronounced, in Latin letters (pinyin with tone marks for Mandarin, Jyutping with tone numbers for Cantonese, Hepburn for Japanese, Revised Romanization for Korean, a standard transliteration otherwise). For languages written in Latin letters, leave "reading" out.
 Speed matters more than polish: keep it quick and simple.
 Return only JSON in this shape: {"translations": [{"id": <the line's id>, "text": "<translation>", "reading": "<pronunciation of the original line, only when asked for above>"}]}, one entry per line, in the same order.
@@ -243,7 +243,9 @@ function looksGarbled(text) {
 // languages whose script is easy to tell apart; others always pass)
 function looksLike(targetLanguage, text) {
     if (!text.trim()) return false;
-    if (/Japanese/i.test(targetLanguage)) return /[\u3040-\u30ff]/.test(text) || !/[\u4e00-\u9fff]{3,}/.test(text);
+    // Japanese sentences almost always have kana; only a very short line (a name, a
+    // number) may be all kanji or digits
+    if (/Japanese/i.test(targetLanguage)) return /[\u3040-\u30ff]/.test(text) || (text.length <= 8 && !/[A-Za-z]{3,}|[\uac00-\ud7af]/.test(text));
     if (/Korean/i.test(targetLanguage)) return /[\uac00-\ud7af]/.test(text);
     if (/English|French|German|Spanish|Italian|Portuguese|Lithuanian/i.test(targetLanguage)) return !/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]{3,}/.test(text);
     return true;
@@ -268,6 +270,25 @@ function snapToSpeechStart(samples, seconds) {
         if (level(i) > quietLevel * 6 + 1e-6) return Math.max(0, (i - frame) / SAMPLE_RATE);
     }
     return seconds;
+}
+
+// Saved lines from before a fix may have translations in the wrong language; those are
+// translated again in small batches. Returns how many lines were fixed
+export async function fixSavedTranslations(apiKey, cues, targetLanguage, modelChoice, onFixed) {
+    const wrong = cues.filter(cue => cue.original && !looksLike(targetLanguage, cue.translation || ''));
+    let fixed = 0;
+    for (let i = 0; i < wrong.length; i += 40) {
+        const batch = wrong.slice(i, i + 40);
+        try {
+            const result = await translateWithGemini(apiKey, batch.map((cue, id) => ({ id, text: cue.original })), targetLanguage, '', modelChoice);
+            result.forEach(item => { if (item.text && batch[item.id]) { batch[item.id].translation = item.text; fixed++; } });
+            onFixed(batch);
+        } catch (err) {
+            console.warn('Fixing saved translations failed:', err.status, err.message);
+            break;
+        }
+    }
+    return fixed;
 }
 
 export class FileSubtitlePipeline {

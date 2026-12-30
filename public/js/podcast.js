@@ -3,7 +3,7 @@ import { SUPPORTED_LANGUAGES, LIVE_MODELS, getLanguageByCode, getTranslationLang
 import { startElementCapture } from './audio.js';
 import { connectGeminiLive, disconnectGeminiLive, isSessionActive } from './websocket.js';
 import { decodeEpisode } from './episode-audio.js';
-import { AUTO_TRANSLATION, FileSubtitlePipeline, TRANSLATION_MODELS, WHISPER_MODELS } from './file-subtitles.js';
+import { AUTO_TRANSLATION, FileSubtitlePipeline, fixSavedTranslations, TRANSLATION_MODELS, WHISPER_MODELS } from './file-subtitles.js';
 import { deleteSavedSubtitles, loadSavedSubtitles, saveSubtitles, subtitleCacheKey } from './subtitle-cache.js';
 import { downloadEpisode, resolveEpisodeLink } from './episode-link.js';
 import { episodeId, listEpisodes, loadEpisode, saveEpisode } from './episode-store.js';
@@ -560,6 +560,19 @@ async function beginPrepared(forget) {
         state.cues = saved.cues;
         renderPreparedTranscript();
         renderPreparedAt(audioEl.currentTime, true);
+        // Lines saved with a translation in the wrong language are put right quietly
+        if (state.apiKey) {
+            fixSavedTranslations(state.apiKey, state.cues, state.targetLang.name, state.translationModel, (batch) => {
+                if (state.episodeFile !== startedFor) return;
+                batch.forEach(cue => {
+                    const row = $('transcript-rows').querySelector(`[data-cue="${cue.id}"] .cue-translation`);
+                    if (row) row.textContent = cue.translation;
+                });
+                state.shownCue = null;
+                renderPreparedAt(audioEl.currentTime, true);
+                saveSubtitles(cacheKey, { cues: state.cues, ranges: state.preparer?.ranges || saved.ranges });
+            });
+        }
     }
 
     $('processing-time').textContent = '';
