@@ -233,6 +233,12 @@ async function listenWithGemini(apiKey, wavBuffer, seconds, targetLanguage, mode
     throw lastError;
 }
 
+// Korean letters next to Japanese kana or Chinese characters in one line: Whisper has
+// mixed two languages together
+function looksGarbled(text) {
+    return /[\uac00-\ud7af]/.test(text) && (/[\u3040-\u30ff]/.test(text) || /[\u4e00-\u9fff]{2,}/.test(text));
+}
+
 // Whether a translation is written in the script its language uses (only checked for
 // languages whose script is easy to tell apart; others always pass)
 function looksLike(targetLanguage, text) {
@@ -391,6 +397,13 @@ export class FileSubtitlePipeline {
                     if (!transcript) return false;
                 }
             }
+        }
+        // When a piece mixes languages (an interview in another language inside a Korean
+        // show, say), Whisper can garble the lines that follow into a mix of scripts.
+        // Gemini follows language switches better, so it listens to that piece instead
+        if (transcript && transcript.segments.some(segment => looksGarbled(segment.text))) {
+            console.warn('Whisper mixed up the languages in this piece; Gemini listens instead');
+            transcript = null;
         }
         if (this.useGroq && transcript) {
             this.timing.transcribeMs += performance.now() - transcribeStarted;
