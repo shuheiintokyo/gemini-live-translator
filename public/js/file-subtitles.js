@@ -365,7 +365,14 @@ export class FileSubtitlePipeline {
         this.timing.startedAt = performance.now();
 
         let failed = false;
+        const failures = new Map();
+        let retryAt = 0;
         while (!this.stopped && !failed) {
+            // After a part failed (Gemini busy, a timeout), everything waits a little, then tries again
+            if (Date.now() < retryAt) {
+                await wait(500);
+                continue;
+            }
             // Decided each time, since Gemini takes over if Groq's hourly limit runs out
             const parallel = this.useGroq ? 1 : GEMINI_PARALLEL;
             const longPiece = this.useGroq ? PIECE_SECONDS : GEMINI_PIECE_SECONDS;
@@ -400,7 +407,25 @@ export class FileSubtitlePipeline {
             this.pending.push(range);
             this.processPiece(samples.subarray(startSample, endSample), start, end).then(ok => {
                 this.pending = this.pending.filter(item => item !== range);
-                if (!ok) failed = true;
+                if (ok || this.stopped) return;
+                // A wrong key or the day's limit: trying again won't help today
+                if (this.permanentFailure) {
+                    failed = true;
+                    return;
+                }
+                // Otherwise the part is tried again after a pause; a part that keeps failing
+                // is skipped (left without lines), so playback never waits on it forever
+                const key = start.toFixed(1);
+                const count = (failures.get(key) || 0) + 1;
+                failures.set(key, count);
+                if (count >= 3) {
+                    this.ranges.push([start, end]);
+                    this.onCues([], [start, end]);
+                    this.onError(`The script for ${formatDuration(start)}–${formatDuration(end)} couldn't be written (Gemini kept failing), so that part is skipped.`);
+                } else {
+                    retryAt = Date.now() + 30000 * count;
+                    this.onStatus(`Gemini couldn't write ${formatDuration(start)}–${formatDuration(end)}; trying again in ${30 * count} s.`);
+                }
             });
             // The next piece starts after a short gap, so the first lines come back first
             await wait(parallel > 1 ? 800 : 0);
@@ -515,6 +540,7 @@ export class FileSubtitlePipeline {
                 console.warn(`${service} request failed:`, err.status, err.message);
                 // A wrong key or rejected request: waiting won't help
                 if ([401, 403].includes(err.status)) {
+                    this.permanentFailure = true;
                     this.onError(`Your ${service} API key was refused (${err.message}). Check it under "API keys" on the left.`);
                     return null;
                 }
@@ -523,6 +549,7 @@ export class FileSubtitlePipeline {
                     return null;
                 }
                 if (err.status === 429 && err.daily) {
+                    this.permanentFailure = true;
                     this.onError(`${service}'s free daily limit is used up for today. It resets at 17:00 Japan time (midnight in California); the lines made so far stay saved, so press play again then and it carries on.`);
                     return null;
                 }
