@@ -1,10 +1,19 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { browserSupabase } from '../../lib/supabase/browser';
 
 // The same admin account as shuheiintokyo.com/admin (email and password)
+// An old sign-in saved for this subdomain only (from before the sign-in was shared with
+// shuheiintokyo.com) can hide a new one with the same name, so it is removed first
+function clearOldSignIn() {
+    if (!/(^|\.)shuheiintokyo\.com$/.test(window.location.hostname)) return;
+    document.cookie.split(';').map(part => part.split('=')[0].trim()).filter(name => name.startsWith('sb-'))
+        .forEach(name => { document.cookie = `${name}=; Max-Age=0; path=/`; });
+}
+
 export default function LoginForm() {
+    useEffect(clearOldSignIn, []);
     const params = useSearchParams();
     const next = safeNext(params.get('next'));
     const [email, setEmail] = useState('');

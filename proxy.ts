@@ -30,12 +30,12 @@ export async function proxy(request: NextRequest) {
 
     const { pathname, search } = request.nextUrl;
     if (pathname.startsWith('/api/')) {
-        return NextResponse.json({ error: 'Please sign in first.' }, { status: 401 });
+        return dropOldCookies(request, NextResponse.json({ error: 'Please sign in first.' }, { status: 401 }), shared);
     }
     const login = new URL('/login', request.url);
     login.searchParams.set('next', pathname + search);
     if (user) login.searchParams.set('notadmin', '1');
-    return NextResponse.redirect(login);
+    return dropOldCookies(request, NextResponse.redirect(login), shared);
 }
 
 // Sign-ins from before the shared cookie left a cookie for this subdomain only, with the same name.
